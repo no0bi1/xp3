@@ -128,16 +128,17 @@ static int shouldHaveNameplate(void* voidUnit)
         targetGUID > 0 &&
         guidUnderNameplate == targetGUID)
     {
+        // Start the timer only when the target changes, regardless of combat
+        // state, so a later combat/enemy-count flicker cannot restart it and
+        // bring an already-hidden plate back.
+        if (targetGUID != delayedHideTargetGUID)
+        {
+            delayedHideTargetGUID = targetGUID;
+            targetSelectedTick = GetTickCount();
+        }
+
         if (shouldApplyTargetNameplateDelay())
         {
-            // Start/restart the timer when the target changes or when the
-            // multi-enemy combat condition becomes active.
-            if (targetGUID != delayedHideTargetGUID)
-            {
-                delayedHideTargetGUID = targetGUID;
-                targetSelectedTick = GetTickCount();
-            }
-
             DWORD elapsed = GetTickCount() - targetSelectedTick;
 
             // Keep the target plate only until the configured delay expires.
@@ -161,16 +162,14 @@ static int shouldHaveNameplate(void* voidUnit)
             return 1;
         }
 
-        // Outside multi-enemy combat, hide the target immediately.
-        delayedHideTargetGUID = 0;
+        // Outside multi-enemy combat, hide the target immediately. The timer
+        // is kept so the plate stays hidden once the delay has expired.
         fadingGUID = 0;
         return 0;
     }
 
-    // Do not carry elapsed delay time into a later target/combat state.
-    if (!deprioritizeTargetNameplate || targetGUID == 0 ||
-        targetGUID != delayedHideTargetGUID ||
-        !shouldApplyTargetNameplateDelay())
+    // Drop the timer when the option is off or there is no target.
+    if (!deprioritizeTargetNameplate || targetGUID == 0)
     {
         delayedHideTargetGUID = 0;
     }
