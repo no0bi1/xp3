@@ -49,6 +49,20 @@ static DWORD targetSelectedTick = 0;
 static uint64_t fadingGUID = 0;
 static uint32_t fadingAlpha = 255; // 0-255
 
+// While the SetTarget hook runs its pre-pass the engine has not yet stored the
+// new target, so the pass uses this value instead of reading "target".
+static bool targetOverrideActive = false;
+static uint64_t targetOverrideGUID = 0;
+
+static uint64_t currentTargetGUID()
+{
+    if (targetOverrideActive)
+    {
+        return targetOverrideGUID;
+    }
+    return vanilla1121_unitGUID("target");
+}
+
 // Apply the target-nameplate delay only while the player is in combat
 // and at least two attackable units that are themselves in combat are present.
 static bool shouldApplyTargetNameplateDelay()
@@ -119,7 +133,7 @@ static int shouldHaveNameplate(void* voidUnit)
     if (deprioritizeTargetNameplate ||
         prioritizeMarkedNameplate || prioritizeTargetNameplate)
     {
-        targetGUID = vanilla1121_unitGUID("target");
+        targetGUID = currentTargetGUID();
     }
 
     // The hide option always wins for the selected target. Only the
@@ -329,13 +343,10 @@ static void refreshMarkStatus()
 }
 
 
-int __fastcall detoured_renderWorld(void* self, void* ignored)
+// Remove every active nameplate that shouldHaveNameplate() rejects.
+static void hideNameplatesPass()
 {
-    // Reset the fade each frame. shouldHaveNameplate() below sets it again
-    // while the delayed target nameplate is still fading.
-    fadingGUID = 0;
-
-    if (self && modernNameplateDistance)
+    if (modernNameplateDistance)
     {
         if (prioritizeMarkedNameplate)
         {
@@ -385,6 +396,15 @@ int __fastcall detoured_renderWorld(void* self, void* ignored)
             nameplate_item = next_item;
         }
     }
+}
+
+int __fastcall detoured_renderWorld(void* self, void* ignored)
+{
+    // Reset the fade each frame. shouldHaveNameplate() below sets it again
+    // while the delayed target nameplate is still fading.
+    fadingGUID = 0;
+
+    hideNameplatesPass();
 
     // Existing timer callback.
     if (self)
@@ -465,4 +485,25 @@ void __fastcall detoured_nameplateUpdate(void* self, void* ignored, float dt)
             setAlpha(self, fadingAlpha);
         }
     }
+}
+
+
+// CGGameUI SetTarget(guidLow, guidHigh) at 0x493540, __stdcall (ret 8). It stores
+// the new target in 0xb4e2d8/0xb4e2dc. Hide the plates before the engine and the
+// Lua target-changed handlers run, so other addons never see the plate.
+SETTARGET p_setTarget = reinterpret_cast<SETTARGET>(0x493540);
+SETTARGET p_original_setTarget = NULL;
+
+void __stdcall detoured_setTarget(uint32_t guidLow, uint32_t guidHigh)
+{
+    if (modernNameplateDistance && deprioritizeTargetNameplate)
+    {
+        targetOverrideGUID =
+            (static_cast<uint64_t>(guidHigh) << 32) | guidLow;
+        targetOverrideActive = true;
+        hideNameplatesPass();
+        targetOverrideActive = false;
+    }
+
+    p_original_setTarget(guidLow, guidHigh);
 }

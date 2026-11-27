@@ -31,3 +31,10 @@ typedef void(__thiscall* NAMEPLATE_UPDATE)(void*, float);
 extern NAMEPLATE_UPDATE p_nameplateUpdate;
 extern NAMEPLATE_UPDATE p_original_nameplateUpdate;
 void __fastcall detoured_nameplateUpdate(void* self, void* ignored, float dt);
+
+// Target setter (0x493540), __stdcall(guidLow, guidHigh). Hooked to hide the
+// nameplate before the target-changed event reaches other addons.
+typedef void(__stdcall* SETTARGET)(uint32_t, uint32_t);
+extern SETTARGET p_setTarget;
+extern SETTARGET p_original_setTarget;
+void __stdcall detoured_setTarget(uint32_t guidLow, uint32_t guidHigh);
