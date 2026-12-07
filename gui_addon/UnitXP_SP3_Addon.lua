@@ -1041,6 +1041,39 @@ local function checkEvent(listenedEvents, actionFunction)
     end
 end
 
+local function UnitXP_SP3_AddOptionsLink()
+    -- Registers a category in the Interface Options / ClassicAPI Settings window
+    -- with a button that opens the UnitXP SP3 panel.
+    if UnitXP_SP3_OptionsPanel or not InterfaceOptions_AddCategory then
+        return;
+    end
+
+    local panel = CreateFrame("Frame", "UnitXP_SP3_OptionsPanel", UIParent);
+    panel.name = "UnitXP SP3";
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge");
+    title:SetPoint("TOPLEFT", 16, -16);
+    title:SetText("UnitXP SP3");
+
+    local btn = CreateFrame("Button", "UnitXP_SP3_OptionsPanelButton", panel, "UIPanelButtonTemplate");
+    btn:SetWidth(200);
+    btn:SetHeight(24);
+    btn:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -16);
+    btn:SetText("Open UnitXP SP3 panel");
+    btn:SetScript("OnClick", function()
+        PlaySound("igMainMenuOpen");
+        if SettingsPanel and SettingsPanel:IsShown() then
+            HideUIPanel(SettingsPanel);
+        end
+        if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then
+            InterfaceOptionsFrame:Hide();
+        end
+        xpsp3Frame:Show();
+    end);
+
+    InterfaceOptions_AddCategory(panel);
+end
+
 function UnitXP_SP3_OnEvent(event)
     if event == "ADDON_LOADED" and arg1 == "UnitXP_SP3_Addon" then
         local dataVersion = 34;
@@ -1123,6 +1156,7 @@ function UnitXP_SP3_OnEvent(event)
     elseif event == "PLAYER_LOGIN" then
         if pcall(UnitXP, "nop", "nop") == true then
             UnitXP_SP3_reloadConfig();
+            UnitXP_SP3_AddOptionsLink();
             xpsp3Frame:RegisterEvent("PLAYER_ENTERING_WORLD");
             xpsp3Frame:RegisterEvent("PLAYER_LEAVING_WORLD");
             original_CombatText_AddMessage = CombatText_AddMessage;
