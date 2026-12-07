@@ -1041,32 +1041,6 @@ local function checkEvent(listenedEvents, actionFunction)
     end
 end
 
-local function UnitXP_SP3_AddGameMenuButton()
-    if UnitXP_SP3_GameMenuButton then
-        return;
-    end
-
-    local btn = CreateFrame("Button", "UnitXP_SP3_GameMenuButton", GameMenuFrame, "GameMenuButtonTemplate");
-    btn:SetText("UnitXP SP3");
-
-    -- Sit directly under the Macros button
-    btn:SetPoint("TOP", GameMenuButtonMacros, "BOTTOM", 0, -1);
-
-    -- Logout keeps its original gap, but is now measured from our button
-    local point, relativeTo, relativePoint, x, y = GameMenuButtonLogout:GetPoint();
-    GameMenuButtonLogout:ClearAllPoints();
-    GameMenuButtonLogout:SetPoint(point, btn, relativePoint, x, y);
-
-    -- Grow the frame so the bottom buttons still fit
-    GameMenuFrame:SetHeight(GameMenuFrame:GetHeight() + btn:GetHeight() + 1);
-
-    btn:SetScript("OnClick", function()
-        PlaySound("igMainMenuOption");
-        HideUIPanel(GameMenuFrame);
-        xpsp3Frame:Show();
-    end);
-end
-
 function UnitXP_SP3_OnEvent(event)
     if event == "ADDON_LOADED" and arg1 == "UnitXP_SP3_Addon" then
         local dataVersion = 34;
@@ -1149,7 +1123,6 @@ function UnitXP_SP3_OnEvent(event)
     elseif event == "PLAYER_LOGIN" then
         if pcall(UnitXP, "nop", "nop") == true then
             UnitXP_SP3_reloadConfig();
-            UnitXP_SP3_AddGameMenuButton();
             xpsp3Frame:RegisterEvent("PLAYER_ENTERING_WORLD");
             xpsp3Frame:RegisterEvent("PLAYER_LEAVING_WORLD");
             original_CombatText_AddMessage = CombatText_AddMessage;
