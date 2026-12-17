@@ -78,32 +78,32 @@ static auto p_SFileGetFileSize = reinterpret_cast<SFILEGETFILESIZE>(0x6487F0);
 static auto p_SFileReadFile    = reinterpret_cast<SFILEREADFILE>(0x648460);
 static auto p_SFileCloseFile   = reinterpret_cast<SFILECLOSEFILE>(0x648730);
 
-static const char* const scene_blizzardFontPath   = "Fonts\\FRIZQT__.TTF";
+// The fonts the client ships in its Fonts directory. They can be picked by file name, and Friz Quadrata also by family name.
+static const char* const scene_clientFonts[] = { "FRIZQT__", "ARIALN", "MORPHEUS", "SKURRI" };
 static const char* const scene_blizzardFontFamily = "Friz Quadrata TT";
 
 static bool scene_blizzardFontTried = false;
 bool scene_blizzardFontLoaded = false;
 
-static bool scene_loadBlizzardFontFromMPQ() {
+static std::vector<uint8_t> scene_readClientFont(const char* stem) {
+    std::vector<uint8_t> data{};
     HANDLE hFile = NULL;
+    std::string path = std::string("Fonts\\") + stem + ".TTF";
     // hMpq = NULL searches all open archives; scope 0 = MPQ only
-    if (!p_SFileOpenFileEx(NULL, scene_blizzardFontPath, 0, &hFile) || hFile == NULL) {
-        return false;
+    if (!p_SFileOpenFileEx(NULL, path.c_str(), 0, &hFile) || hFile == NULL) {
+        return data;
     }
 
-    bool ok = false;
     DWORD size = p_SFileGetFileSize(hFile, NULL);
     if (size > 0 && size < 16 * 1024 * 1024) {
-        std::vector<uint8_t> data(size);
+        data.resize(size);
         DWORD got = 0;
-        if (p_SFileReadFile(hFile, data.data(), size, &got, NULL, 0) && got == size) {
-            glyphText::addFace(scene_blizzardFontFamily, std::move(data));
-            ok = glyphText::face(scene_blizzardFontFamily) != NULL;
+        if (!p_SFileReadFile(hFile, data.data(), size, &got, NULL, 0) || got != size) {
+            data.clear();
         }
     }
     p_SFileCloseFile(hFile);
-
-    return ok;
+    return data;
 }
 
 // Lazy: MPQs are not open yet in DllMain. By the time fonts are built we are in the world.
@@ -112,7 +112,19 @@ static void scene_ensureBlizzardFont() {
         return;
     }
     scene_blizzardFontTried = true;
-    scene_blizzardFontLoaded = scene_loadBlizzardFontFromMPQ();
+
+    for (const char* stem : scene_clientFonts) {
+        std::vector<uint8_t> data = scene_readClientFont(stem);
+        if (data.empty()) {
+            continue;
+        }
+        if (std::string(stem) == scene_clientFonts[0]) {
+            glyphText::addFace(scene_blizzardFontFamily, std::vector<uint8_t>(data));
+        }
+        glyphText::addFace(stem, std::move(data));
+    }
+
+    scene_blizzardFontLoaded = glyphText::face(scene_blizzardFontFamily) != NULL;
     if (scene_blizzardFontLoaded && scene_userSelectedFontName == scene_fallbackFontName) {
         scene_userSelectedFontName = scene_blizzardFontFamily;
     }

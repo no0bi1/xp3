@@ -300,6 +300,28 @@ local function UnitXP_SP3_combatTextSP3_fontName(name)
     return UnitXP_SP3_Addon["combatTextSP3_fontName"];
 end
 
+local UNITXP_SP3_CLIENT_FONTS = { "FRIZQT__", "ARIALN", "MORPHEUS", "SKURRI" };
+
+-- Called by the "Next" button beside the font box. A font that is not one of the client's starts the cycle over.
+function UnitXP_SP3_nextClientFont()
+    local current = string.upper(tostring(UnitXP_SP3_Addon["combatTextSP3_fontName"]));
+    if current == "FRIZ QUADRATA TT" then
+        current = "FRIZQT__";
+    end
+
+    local count = table.getn(UNITXP_SP3_CLIENT_FONTS);
+    local nextIndex = 1;
+    for i = 1, count do
+        if UNITXP_SP3_CLIENT_FONTS[i] == current then
+            nextIndex = math.mod(i, count) + 1;
+            break;
+        end
+    end
+
+    PlaySound("igMainMenuContinue");
+    xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_combatTextSP3_fontName(UNITXP_SP3_CLIENT_FONTS[nextIndex]));
+end
+
 local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
     local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "setNameplateHeight", size);
 
@@ -595,6 +617,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_fontSize:Show();
         xpsp3_editBox_combatTextSP3_nameplateHeight:Show();
         xpsp3_editBox_combatTextSP3_fontName:Show();
+        xpsp3_button_combatTextSP3_nextFont:Show();
         xpsp3_fontString_combatTextSP3_fontSize:Show();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Show();
         xpsp3_fontString_combatTextSP3_fontName:Show();
@@ -613,6 +636,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_fontSize:Hide();
         xpsp3_editBox_combatTextSP3_nameplateHeight:Hide();
         xpsp3_editBox_combatTextSP3_fontName:Hide();
+        xpsp3_button_combatTextSP3_nextFont:Hide();
         xpsp3_fontString_combatTextSP3_fontSize:Hide();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Hide();
         xpsp3_fontString_combatTextSP3_fontName:Hide();
