@@ -222,7 +222,7 @@ std::shared_ptr<glyphText::Line> glyphText::makeLine(LPDIRECT3DDEVICE9 device, c
                     continue;
                 }
                 uint8_t& c = coverage[static_cast<size_t>(top + y) * texW + left + x];
-                c = static_cast<uint8_t>(std::min(255, c + bitmap[static_cast<size_t>(y) * bw + x]));
+                c = static_cast<uint8_t>((std::min)(255, c + bitmap[static_cast<size_t>(y) * bw + x]));
             }
         }
     });
@@ -231,7 +231,7 @@ std::shared_ptr<glyphText::Line> glyphText::makeLine(LPDIRECT3DDEVICE9 device, c
     for (int y = 0; y < texH; ++y) {
         uint8_t* row = &coverage[static_cast<size_t>(y) * texW];
         for (int x = texW - 1; x > 0; --x) {
-            row[x] = std::max(row[x], row[x - 1]);
+            row[x] = (std::max)(row[x], row[x - 1]);
         }
     }
 
