@@ -917,6 +917,17 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
 
 void scene_onPlayerEnteringWorld() {
     scene_inWorld = 1;
+
+    // Hooked here rather than in DllMain so every DLL loaded alongside has already patched its own functions;
+    // this hook stacks on top of theirs instead of being refused or refusing them.
+    static bool createWorldTextTried = false;
+    if (!createWorldTextTried) {
+        createWorldTextTried = true;
+        if (MH_CreateHook(p_createWorldText, &detoured_createWorldText, reinterpret_cast<LPVOID*>(&p_original_createWorldText)) != MH_OK
+            || MH_EnableHook(p_createWorldText) != MH_OK) {
+            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to hook createWorldText function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+        }
+    }
 }
 
 void scene_onPlayerLeavingWorld() {
