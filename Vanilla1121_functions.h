@@ -245,8 +245,6 @@ C3Vector vectorCrossProduct(const C3Vector& a, const C3Vector& b);
 float vectorDotProduct(const C3Vector& a, const C3Vector& b);
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b);
 void vectorNormalize(C3Vector& vec);
-C3Vector vectorFromFloatArray(const float* f);
-C3Vector vectorFromFloatArrayByIndex(const uint32_t base, const uint16_t index);
 // Return 4 * M_PI for error
 float angleBetweenVectors(C3Vector& a, C3Vector& b);
 bool positionsAreNear(const C3Vector& a, const C3Vector& b);

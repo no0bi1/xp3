@@ -998,25 +998,6 @@ void vanilla1121_unitEnable(uint32_t unit) {
     p_postEnableUnit(unit);
 }
 
-C3Vector vectorFromFloatArray(const float* f) {
-    C3Vector result = {};
-    result.x = f[0];
-    result.y = f[1];
-    result.z = f[2];
-
-    return result;
-}
-
-C3Vector vectorFromFloatArrayByIndex(const uint32_t base, const uint16_t index) {
-    const float* f = reinterpret_cast<const float*>(base + index * 12u);
-    C3Vector result = {};
-    result.x = f[0];
-    result.y = f[1];
-    result.z = f[2];
-
-    return result;
-}
-
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b) {
     C3Vector result = {};
     result.x = a.x - b.x;
