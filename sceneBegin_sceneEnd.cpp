@@ -6,32 +6,24 @@
 #include <Windows.h>
 #include <intrin.h>
 #include <d3d9.h>
-#include <d3dx9.h>
 
 #include "MinHook.h"
 
 #include "sceneBegin_sceneEnd.h"
+#include "glyphText.h"
 #include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
 #include "FPScap.h"
 
-static ID3DXFont* scene_fallback = NULL;
-static ID3DXFont* scene_fallbackBIG = NULL;
-static ID3DXFont* scene_fallbackSmall = NULL;
-static ID3DXFont* scene_fallbackHUGE = NULL;
-static ID3DXFont* scene_selected = NULL;
-static ID3DXFont* scene_selectedBIG = NULL;
-static ID3DXFont* scene_selectedSmall = NULL;
-static ID3DXFont* scene_selectedHUGE = NULL;
-static ID3DXSprite* scene_sprite = NULL;
-static bool scene_attemptFontsReset = false;
+static const glyphText::Face* scene_fallbackFace = NULL;
+static const glyphText::Face* scene_selectedFace = NULL;
 static std::list<worldText::Floating> floatingTexts{};
 static std::unordered_map<uint64_t, worldText::CritsGroup> critsGroups{};
 static std::list<worldText::Floating> smallFloatingTexts{};
 static bool scene_checkIfD3D = false;
 static std::string scene_disableReason{};
 
-// Google Gemini suggests skipping rendering d3dx9 text after a successfull Reset().
+// Google Gemini suggests skipping rendering text for a few frames after the device is set up.
 // It suggests that the game might need a few frames to finish its GPU initialization.
 // https://codeberg.org/konaka/UnitXP_SP3/issues/13 reports this solution works
 static int scene_delayDetouredSceneEnd = 2;
@@ -48,10 +40,7 @@ bool scene_needUnload = false;
 static bool scene_isPresenting = false;
 
 LPDIRECT3DDEVICE9 scene_lastDXdevice = NULL;
-bool scene_needReloadFont = false;
-bool scene_fontsOnLost = false;
-bool scene_needRebuildSprite = false;
-bool scene_spriteOnLost = false;
+bool scene_needReloadFont = true;
 bool scene_isEnabled = false;
 bool scene_hideEXPtext = false;
 int scene_fontSize = 36;
@@ -59,226 +48,17 @@ int scene_fontSize = 36;
 const static std::string scene_fallbackFontName{ u8"Microsoft YaHei" };
 std::string scene_userSelectedFontName{ scene_fallbackFontName };
 
-D3DXCREATEFFONTW pD3DXCreateFontW = NULL;
-D3DXCREATESPRITE pD3DXCreateSprite = NULL;
 void scene_init() {
-    HMODULE hDLL = NULL;
-    for (int ver = 43; ver >= 24; --ver) {
-        std::stringstream ss{};
-        ss << "d3dx9_" << ver << ".dll";
-
-        hDLL = LoadLibraryA(ss.str().c_str());
-        if (hDLL != NULL) {
-            break;
-        }
-    }
-    if (hDLL == NULL) {
-        scene_disableReason = u8"UnitXP_SP3 requires d3dx9_43.dll to support anti-aliased floating combat text. Please try installing DirectX End-User Runtimes.";
-        return;
-    }
-
-    pD3DXCreateFontW = reinterpret_cast<D3DXCREATEFFONTW>(GetProcAddress(hDLL, "D3DXCreateFontW"));
-    pD3DXCreateSprite = reinterpret_cast<D3DXCREATESPRITE>(GetProcAddress(hDLL, "D3DXCreateSprite"));
-
-    if (pD3DXCreateFontW == NULL || pD3DXCreateSprite == NULL) {
-        FreeLibrary(hDLL);
-        scene_disableReason = u8"It seems d3dx9 is broken. Please try reinstalling DirectX End-User Runtimes.";
-        return;
-    }
-
     scene_isEnabled = true;
 }
 
-static bool scene_fontIsOutlineCapable(ID3DXFont* font) {
-    return GetOutlineTextMetricsW(font->GetDC(), 0, NULL) != 0;
-}
-
-static void scene_fontPreload(ID3DXFont* font) {
-    // Visiable ASCII by ChatGPT
-    font->PreloadCharacters(0x20, 0x7e);
-
-    // Chinese
-    // ChatGPT says: Calling ID3DXFont::PreloadText on a string that contains characters the font cannot render is safe in the sense that the API itself does not document (and there are no common reports of) crashes or undefined memory corruption when characters are unsupported.
-    font->PreloadTextW(utf8_to_utf16(u8"经验值：").c_str(), 4);
-    font->PreloadTextW(utf8_to_utf16(u8"脱离进入战斗").c_str(), 6);
-    font->PreloadTextW(utf8_to_utf16(u8"非荣誉击杀").c_str(), 5);
-    font->PreloadTextW(utf8_to_utf16(u8"未命中").c_str(), 3);
-    font->PreloadTextW(utf8_to_utf16(u8"闪避").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"招架").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"格挡").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"吸收").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"免疫").c_str(), 2);
-}
-
-static void scene_spriteOnLostDevice() {
-    if (scene_sprite != NULL) {
-        scene_sprite->OnLostDevice();
-    }
-    scene_spriteOnLost = true;
-}
-
-static bool scene_spriteOnResetDevice() {
-    scene_delayDetouredSceneEnd = 2;
-
-    if (scene_sprite != NULL) {
-        if (false == SUCCEEDED(scene_sprite->OnResetDevice())) {
-            return false;
-        }
-    }
-    scene_spriteOnLost = false;
-    return true;
-}
-
-void scene_unloadSprite() {
-    if (scene_sprite != NULL) {
-        scene_sprite->Release();
-        scene_sprite = NULL;
-    }
-}
-
-bool scene_rebuildSprite() {
-    if (scene_isEnabled == false) {
-        return false;
-    }
-    else {
-        scene_unloadSprite();
-    }
-
-    {
-        if (scene_sprite == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateSprite(scene_lastDXdevice, &scene_sprite))) {
-                scene_isEnabled = false;
-                scene_disableReason = u8"Failed to build d3dx sprite.";
-                return false;
-            }
-        }
-    }
-
-    scene_delayDetouredSceneEnd = 2;
-    scene_needRebuildSprite = false;
-    return true;
-}
-
-static void scene_fontsOnLostDevice() {
-    if (scene_fallback != NULL) {
-        scene_fallback->OnLostDevice();
-    }
-    if (scene_fallbackBIG != NULL) {
-        scene_fallbackBIG->OnLostDevice();
-    }
-    if (scene_fallbackSmall != NULL) {
-        scene_fallbackSmall->OnLostDevice();
-    }
-    if (scene_fallbackHUGE != NULL) {
-        scene_fallbackHUGE->OnLostDevice();
-    }
-    if (scene_selected != NULL) {
-        scene_selected->OnLostDevice();
-    }
-    if (scene_selectedBIG != NULL) {
-        scene_selectedBIG->OnLostDevice();
-    }
-    if (scene_selectedSmall != NULL) {
-        scene_selectedSmall->OnLostDevice();
-    }
-    if (scene_selectedHUGE != NULL) {
-        scene_selectedHUGE->OnLostDevice();
-    }
-    scene_fontsOnLost = true;
-}
-
-static bool scene_fontsOnResetDevice() {
-
-    scene_delayDetouredSceneEnd = 2;
-
-    if (scene_fallback != NULL) {
-        if (false == SUCCEEDED(scene_fallback->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackBIG != NULL) {
-        if (false == SUCCEEDED(scene_fallbackBIG->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackSmall != NULL) {
-        if (false == SUCCEEDED(scene_fallbackSmall->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackHUGE != NULL) {
-        if (false == SUCCEEDED(scene_fallbackHUGE->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selected != NULL) {
-        if (false == SUCCEEDED(scene_selected->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedBIG != NULL) {
-        if (false == SUCCEEDED(scene_selectedBIG->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedSmall != NULL) {
-        if (false == SUCCEEDED(scene_selectedSmall->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedHUGE != NULL) {
-        if (false == SUCCEEDED(scene_selectedHUGE->OnResetDevice())) {
-            return false;
-        }
-    }
-    scene_fontsOnLost = false;
-    return true;
-}
-
-void scene_unloadFonts() {
-    if (scene_fallback != NULL) {
-        scene_fallback->Release();
-        scene_fallback = NULL;
-    }
-    if (scene_fallbackBIG != NULL) {
-        scene_fallbackBIG->Release();
-        scene_fallbackBIG = NULL;
-    }
-    if (scene_fallbackSmall != NULL) {
-        scene_fallbackSmall->Release();
-        scene_fallbackSmall = NULL;
-    }
-    if (scene_fallbackHUGE != NULL) {
-        scene_fallbackHUGE->Release();
-        scene_fallbackHUGE = NULL;
-    }
-    if (scene_selected != NULL) {
-        scene_selected->Release();
-        scene_selected = NULL;
-    }
-    if (scene_selectedBIG != NULL) {
-        scene_selectedBIG->Release();
-        scene_selectedBIG = NULL;
-    }
-    if (scene_selectedSmall != NULL) {
-        scene_selectedSmall->Release();
-        scene_selectedSmall = NULL;
-    }
-    if (scene_selectedHUGE != NULL) {
-        scene_selectedHUGE->Release();
-        scene_selectedHUGE = NULL;
-    }
-}
-
+// Textures of the texts belong to the device, so they go before it does
 static void scene_unload() {
-    scene_unloadFonts();
-    scene_unloadSprite();
+    floatingTexts.clear();
+    smallFloatingTexts.clear();
+    critsGroups.clear();
     scene_needUnload = false;
     scene_lastDXdevice = NULL;
-    scene_needRebuildSprite = false;
-    scene_needReloadFont = false;
-    scene_spriteOnLost = false;
-    scene_fontsOnLost = false;
 }
 
 void scene_end() {
@@ -301,7 +81,6 @@ static auto p_SFileCloseFile   = reinterpret_cast<SFILECLOSEFILE>(0x648730);
 static const char* const scene_blizzardFontPath   = "Fonts\\FRIZQT__.TTF";
 static const char* const scene_blizzardFontFamily = "Friz Quadrata TT";
 
-static std::vector<uint8_t> scene_blizzardFontData; // kept alive for the process lifetime
 static bool scene_blizzardFontTried = false;
 bool scene_blizzardFontLoaded = false;
 
@@ -315,19 +94,15 @@ static bool scene_loadBlizzardFontFromMPQ() {
     bool ok = false;
     DWORD size = p_SFileGetFileSize(hFile, NULL);
     if (size > 0 && size < 16 * 1024 * 1024) {
-        scene_blizzardFontData.assign(size, 0);
+        std::vector<uint8_t> data(size);
         DWORD got = 0;
-        if (p_SFileReadFile(hFile, scene_blizzardFontData.data(), size, &got, NULL, 0) && got == size) {
-            DWORD fontsAdded = 0;
-            HANDLE h = AddFontMemResourceEx(scene_blizzardFontData.data(), size, NULL, &fontsAdded);
-            ok = (h != NULL && fontsAdded > 0);
+        if (p_SFileReadFile(hFile, data.data(), size, &got, NULL, 0) && got == size) {
+            glyphText::addFace(scene_blizzardFontFamily, std::move(data));
+            ok = glyphText::face(scene_blizzardFontFamily) != NULL;
         }
     }
     p_SFileCloseFile(hFile);
 
-    if (!ok) {
-        scene_blizzardFontData.clear();
-    }
     return ok;
 }
 
@@ -342,106 +117,38 @@ static void scene_ensureBlizzardFont() {
         scene_userSelectedFontName = scene_blizzardFontFamily;
     }
 }
+
 bool scene_reloadFont() {
     scene_ensureBlizzardFont();
     if (scene_isEnabled == false) {
         return false;
     }
-    else {
-        scene_unloadFonts();
+
+    scene_fallbackFace = glyphText::face(scene_fallbackFontName);
+    if (scene_fallbackFace == NULL) {
+        scene_isEnabled = false;
+        scene_disableReason = u8"Failed to load the fallback font. This is usually due to an imcomplete installation of the Windows operating system.";
+        return false;
     }
 
-    {
-        if (scene_fallback == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallback))) {
-                scene_fallback = NULL;
-                scene_isEnabled = false;
-                scene_disableReason = u8"Failed to load the fallback font. This is usually due to an imcomplete installation of the Windows operating system.";
-                return false;
-            }
-            if (false == scene_fontIsOutlineCapable(scene_fallback)) {
-                scene_unloadFonts();
-                scene_isEnabled = false;
-                scene_disableReason = u8"The fallback font is not outline-capable. This is usually due to an imcomplete installation of the Windows operating system.";
-                return false;
-            }
-            scene_fontPreload(scene_fallback);
-        }
-
-        if (scene_fallbackBIG == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackBIG))) {
-                scene_fallbackBIG = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackBIG);
-        }
-
-        if (scene_fallbackSmall == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize - 4, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackSmall))) {
-                scene_fallbackSmall = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackSmall);
-        }
-
-        if (scene_fallbackHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackHUGE))) {
-                scene_fallbackHUGE = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackHUGE);
-        }
+    scene_selectedFace = glyphText::face(scene_userSelectedFontName);
+    if (scene_selectedFace == NULL) {
+        scene_userSelectedFontName = scene_fallbackFontName;
+        scene_selectedFace = scene_fallbackFace;
     }
 
-    {
-        if (scene_selected == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
-                scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
-                    scene_selected = NULL;
-                    return false;
-                }
-            }
-            if (false == scene_fontIsOutlineCapable(scene_selected)) {
-                scene_selected->Release();
-                scene_selected = NULL;
-                scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
-                    scene_selected = NULL;
-                    return false;
-                }
-            }
-            scene_fontPreload(scene_selected);
-            utf8_reloadRenderRanges(reinterpret_cast<void*>(scene_selected));
-        }
-
-        if (scene_selectedBIG == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedBIG))) {
-                scene_selectedBIG = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedBIG);
-        }
-
-        if (scene_selectedSmall == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize - 4, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedSmall))) {
-                scene_selectedSmall = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedSmall);
-        }
-
-        if (scene_selectedHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedHUGE))) {
-                scene_selectedHUGE = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedHUGE);
-        }
-    }
-    scene_delayDetouredSceneEnd = 2;
     scene_needReloadFont = false;
     return true;
+}
+
+// The selected face when it has every glyph of the text, otherwise the fallback face
+static const glyphText::Face* scene_faceFor(const std::string& text) {
+    return glyphText::covers(scene_selectedFace, utf8_to_utf16(text)) ? scene_selectedFace : scene_fallbackFace;
+}
+
+// Normal text is scene_fontSize; the crit and the small floating texts are offset from it
+static glyphText::Font scene_font(const glyphText::Face* face, int sizeOffset) {
+    return { face, static_cast<float>(scene_fontSize + sizeOffset) };
 }
 
 SCENEBEGIN p_sceneBegin = reinterpret_cast<SCENEBEGIN>(0x5a1680);
@@ -491,15 +198,8 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
             scene_unload();
         }
 
-        if (gDevice == scene_lastDXdevice && gDevice->TestCooperativeLevel() == D3D_OK) {
-            if (scene_needRebuildSprite || scene_needReloadFont) {
-                if (scene_needRebuildSprite && scene_spriteOnLost == false) {
-                    scene_rebuildSprite();
-                }
-                if (scene_needReloadFont && scene_fontsOnLost == false) {
-                    scene_reloadFont();
-                }
-            }
+        if (scene_needReloadFont && scene_inWorld == 1) {
+            scene_reloadFont();
         }
         p_original_sceneBegin(CGxDevice, unknown);
         return;
@@ -507,12 +207,6 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
 
     if (ret == 0x5a256d) {
         // We are in CGxDeviceD3d::IStateSetD3DDefaults()
-        if (scene_spriteOnLost) {
-            scene_spriteOnResetDevice();
-        }
-        if (scene_fontsOnLost) {
-            scene_fontsOnResetDevice();
-        }
         p_original_sceneBegin(CGxDevice, unknown);
         return;
     }
@@ -520,21 +214,13 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
     p_original_sceneBegin(CGxDevice, unknown);
 }
 
-// DX9 DEVICE LOSS RULE by ChatGPT:
-// OnLostDevice() is ONLY called when TestCooperativeLevel() == D3DERR_DEVICENOTRESET
-// NEVER call it when DEVICELOST
-// And
-// ID3DXFont::OnResetDevice() must be called after IDirect3DDevice9::Reset(), and before any BeginScene().
+// The texts are in the managed pool, so they survive IDirect3DDevice9::Reset() and only need to go with the device.
 RELEASED3DRESOURCES p_releaseD3dResources = reinterpret_cast<RELEASED3DRESOURCES>(0x599900);
 RELEASED3DRESOURCES p_original_releaseD3dResources = NULL;
 void __fastcall detoured_releaseD3dResources(uint32_t self, void* ignored, int flag) {
     // flag == 0 when d3dDevice->Reset()
     // flag == 1 when DestroyD3dDevice()
-    if (flag == 0) {
-        scene_fontsOnLostDevice();
-        scene_spriteOnLostDevice();
-    }
-    else if (flag == 1) {
+    if (flag == 1) {
         scene_unload();
     }
 
@@ -565,64 +251,24 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
             p_original_sceneEnd(CGxDevice);
             return;
         }
-        if (dxDevice != scene_lastDXdevice) {
-            scene_lastDXdevice = dxDevice;
-            scene_needReloadFont = true;
-            scene_needRebuildSprite = true;
-            p_original_sceneEnd(CGxDevice);
-            return;
-        }
-
-        if (scene_sprite == NULL) {
-            scene_needRebuildSprite = true;
-            p_original_sceneEnd(CGxDevice);
-            return;
-        }
-
-        if (scene_spriteOnLost || scene_needRebuildSprite) {
-            p_original_sceneEnd(CGxDevice);
-            return;
-        }
-
-        if (scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackSmall == NULL || scene_fallbackHUGE == NULL
-            || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedSmall == NULL || scene_selectedHUGE == NULL) {
-            scene_needReloadFont = true;
-            p_original_sceneEnd(CGxDevice);
-            return;
-        }
-
-        if (scene_fontsOnLost || scene_needReloadFont) {
-            p_original_sceneEnd(CGxDevice);
-            return;
-        }
+        scene_lastDXdevice = dxDevice;
 
         // First iteration does not draw but only update RECT for overlapping test
         for (auto it = critsGroups.begin(); it != critsGroups.end();) {
-            int update = -1;
-            if (it->second.m_serif) {
-                update = it->second.update(scene_selected, scene_selectedBIG, scene_selectedHUGE, scene_sprite, scene_lastDXdevice);
-            }
-            else {
-                update = it->second.update(scene_fallback, scene_fallbackBIG, scene_fallbackHUGE, scene_sprite, scene_lastDXdevice);
-            }
-
-            if (update == -1) {
+            if (it->second.update() == -1) {
                 it = critsGroups.erase(it);
                 continue;
             }
             it++;
         }
 
-        scene_sprite->Begin(D3DXSPRITE_ALPHABLEND);
+        const bool anyText = !smallFloatingTexts.empty() || !floatingTexts.empty() || !critsGroups.empty();
+        if (anyText) {
+            glyphText::begin(scene_lastDXdevice);
+        }
         {
             for (auto it = smallFloatingTexts.begin(); it != smallFloatingTexts.end();) {
-                int update = -1;
-                if (it->m_serif) {
-                    update = it->update(scene_selectedSmall, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->update(scene_fallbackSmall, scene_sprite, scene_lastDXdevice);
-                }
+                int update = it->update();
 
                 if (update == -1) {
                     it = smallFloatingTexts.erase(it);
@@ -646,13 +292,7 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
 
 
             for (auto it = floatingTexts.begin(); it != floatingTexts.end();) {
-                int update = -1;
-                if (it->m_serif) {
-                    update = it->update(scene_selected, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->update(scene_fallback, scene_sprite, scene_lastDXdevice);
-                }
+                int update = it->update();
 
                 if (update == -1) {
                     it = floatingTexts.erase(it);
@@ -677,13 +317,7 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
 
 
             for (auto it = critsGroups.begin(); it != critsGroups.end();) {
-                int update = -1;
-                if (it->second.m_serif) {
-                    update = it->second.update(scene_selected, scene_selectedBIG, scene_selectedHUGE, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->second.update(scene_fallback, scene_fallbackBIG, scene_fallbackHUGE, scene_sprite, scene_lastDXdevice);
-                }
+                int update = it->second.update();
 
                 if (update == -1) {
                     it = critsGroups.erase(it);
@@ -695,7 +329,9 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
                 it++;
             }
         }
-        scene_sprite->End();
+        if (anyText) {
+            glyphText::end();
+        }
     }
 
     if (scene_delayDetouredSceneEnd > 0) {
@@ -769,8 +405,7 @@ void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type,
         return;
     }
 
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_lastDXdevice == NULL || scene_fallbackFace == NULL) {
         p_original_createWorldText(self, type, text, color, unknown);
         return;
     }
@@ -780,16 +415,7 @@ void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type,
         stickToGUID = vanilla1121_unitGUID("player");
     }
 
-    ID3DXFont* font = scene_fallback;
-    ID3DXFont* fontBIG = scene_fallbackBIG;
-    ID3DXFont* fontHUGE = scene_fallbackHUGE;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selected;
-        fontBIG = scene_selectedBIG;
-        fontHUGE = scene_selectedHUGE;
-        serif = true;
-    }
+    const glyphText::Face* face = scene_faceFor(text);
 
     int r = 255;
     int g = 255;
@@ -825,7 +451,7 @@ void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type,
             b = 4;
         }
 
-        worldText::Floating newText(text, stickToGUID, r, g, b, 255, worldText::up, font, scene_sprite, serif, scene_lastDXdevice);
+        worldText::Floating newText(text, stickToGUID, r, g, b, 255, worldText::up, scene_font(face, 0), scene_lastDXdevice);
         sortAddNewFloatingText(newText, floatingTexts, smallFloatingTexts);
         return;
     }
@@ -833,7 +459,7 @@ void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type,
     {
         auto it = critsGroups.find(stickToGUID);
         if (it == critsGroups.end()) {
-            worldText::CritsGroup newGroup(stickToGUID, font, fontBIG, fontHUGE, scene_sprite, serif, scene_lastDXdevice);
+            worldText::CritsGroup newGroup(stickToGUID, scene_font(face, 0), scene_font(face, 15), scene_lastDXdevice);
             it = critsGroups.insert({ stickToGUID, newGroup }).first;
         }
 
@@ -865,19 +491,11 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
     if (scene_isEnabled == false) {
         return;
     }
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_lastDXdevice == NULL || scene_fallbackFace == NULL) {
         return;
     }
 
-    ID3DXFont* font = scene_fallbackSmall;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selectedSmall;
-        serif = true;
-    }
-
-    worldText::Floating newText(text, vanilla1121_unitGUID("player"), r, g, b, a, direction, font, scene_sprite, serif, scene_lastDXdevice);
+    worldText::Floating newText(text, vanilla1121_unitGUID("player"), r, g, b, a, direction, scene_font(scene_faceFor(text), -4), scene_lastDXdevice);
     sortAddNewFloatingText(newText, smallFloatingTexts, floatingTexts);
 }
 
@@ -888,27 +506,17 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
     if (scene_isEnabled == false) {
         return;
     }
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_lastDXdevice == NULL || scene_fallbackFace == NULL) {
         return;
     }
 
-    ID3DXFont* font = scene_fallback;
-    ID3DXFont* fontBIG = scene_fallbackBIG;
-    ID3DXFont* fontHUGE = scene_fallbackHUGE;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selected;
-        fontBIG = scene_selectedBIG;
-        fontHUGE = scene_selectedHUGE;
-        serif = true;
-    }
+    const glyphText::Face* face = scene_faceFor(text);
 
     uint64_t player = vanilla1121_unitGUID("player");
 
     auto it = critsGroups.find(player);
     if (it == critsGroups.end()) {
-        worldText::CritsGroup newGroup(player, font, fontBIG, fontHUGE, scene_sprite, serif, scene_lastDXdevice);
+        worldText::CritsGroup newGroup(player, scene_font(face, 0), scene_font(face, 15), scene_lastDXdevice);
         it = critsGroups.insert({ player, newGroup }).first;
     }
 
@@ -959,7 +567,7 @@ std::string scene_debugText() {
 
     LPDIRECT3DDEVICE9 gDevice = reinterpret_cast<LPDIRECT3DDEVICE9>(vanilla1121_d3dDevice(vanilla1121_gxDevice()));
 
-    ss << "Fonts and Sprite state: " << reinterpret_cast<uint32_t>(gDevice) << "=" << reinterpret_cast<uint32_t>(scene_lastDXdevice) << " " << scene_spriteOnLost << " " << scene_needRebuildSprite << " " << scene_fontsOnLost << " " << scene_needReloadFont << " " << scene_delayDetouredSceneEnd << std::endl;
+    ss << "Fonts state: " << reinterpret_cast<uint32_t>(gDevice) << "=" << reinterpret_cast<uint32_t>(scene_lastDXdevice) << " " << scene_needReloadFont << " " << scene_delayDetouredSceneEnd << std::endl;
 
     if (scene_disableReason.length() > 0) {
         ss << scene_disableReason << std::endl;
