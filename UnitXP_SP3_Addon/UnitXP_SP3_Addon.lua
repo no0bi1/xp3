@@ -207,8 +207,11 @@ function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g
 end
 
 -- Unit frame portrait hit text (PlayerFrame, TargetFrame, PetFrame, PartyMemberFrameN).
--- The game builds the text and color; we read them back and let the DLL draw them with the combat text font.
+-- The game builds the text and color and runs the fade; we read them back every frame and let the DLL draw them
+-- with the combat text font. The game's own text is blanked while the DLL draws it, so it keeps fading but shows nothing.
+-- A hidden unit frame gets no OnUpdate, so it sends nothing and nothing is drawn.
 local original_CombatFeedback_OnCombatEvent = nil;
+local original_CombatFeedback_OnUpdate = nil;
 
 function UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent(event, flags, amount, type)
     original_CombatFeedback_OnCombatEvent(event, flags, amount, type);
@@ -217,18 +220,22 @@ function UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent(event, flags, amount, 
     end
 
     local fs = this.feedbackText;
-    local text = fs:GetText();
-    if not text or text == "" then
+    this.xpsp3Text = fs:GetText();
+    this.xpsp3R, this.xpsp3G, this.xpsp3B = fs:GetTextColor();
+    this.xpsp3Big = (flags == "CRITICAL" or flags == "CRUSHING") and 1 or 0;
+end
+
+function UnitXP_SP3_detoured_CombatFeedback_OnUpdate(elapsed)
+    original_CombatFeedback_OnUpdate(elapsed);
+    local fs = this.feedbackText;
+    if not UnitXP_SP3_Addon["combatTextSP3"] or not this.xpsp3Text or not fs:IsVisible() then
         return;
     end
+
     local cx, cy = fs:GetCenter();
     local scale = fs:GetEffectiveScale();
-    local r, g, b = fs:GetTextColor();
-    local big = (flags == "CRITICAL" or flags == "CRUSHING") and 1 or 0;
-
-    if UnitXP("portraitText", fs:GetName(), text, r, g, b, big, cx * scale, cy * scale) then
-        fs:Hide();
-    end
+    local taken = UnitXP("portraitText", fs:GetName(), this.xpsp3Text, this.xpsp3R, this.xpsp3G, this.xpsp3B, fs:GetAlpha(), this.xpsp3Big, cx * scale, cy * scale);
+    fs:SetText(taken and "" or this.xpsp3Text);
 end
 
 local function UnitXP_SP3_combatTextSP3_debugText()
@@ -1257,6 +1264,8 @@ function UnitXP_SP3_OnEvent(event)
             CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
             original_CombatFeedback_OnCombatEvent = CombatFeedback_OnCombatEvent;
             CombatFeedback_OnCombatEvent = UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent;
+            original_CombatFeedback_OnUpdate = CombatFeedback_OnUpdate;
+            CombatFeedback_OnUpdate = UnitXP_SP3_detoured_CombatFeedback_OnUpdate;
 
         else
             UnitXP_SP3_Print("UnitXP Service Pack 3 didn't load properly.");

@@ -97,23 +97,26 @@ namespace worldText {
         LARGE_INTEGER m_pushStartTime;
     };
 
-    // Hit text over a unit frame portrait. Anchored to a screen position, replaced by the next text for the same key.
+    // Hit text over a unit frame portrait. The game's own fade runs the show: the addon calls set() every frame the
+    // hit text is visible, and the text is drawn once per set(). A frame that is hidden stops calling, so nothing is drawn.
     class Portrait {
     public:
-        // NULL line when the texture could not be created; check valid()
-        Portrait(const std::string& text, int r, int g, int b, const glyphText::Font& font, LPDIRECT3DDEVICE9 device, int x, int y);
-        bool valid() const;
-        bool expired() const;
-        void draw() const;
+        // False when the texture could not be created. Only re-rasterizes when the text or font changed.
+        bool set(const std::string& text, int r, int g, int b, double alpha, const glyphText::Font& font, LPDIRECT3DDEVICE9 device, int x, int y);
+        // Draws the state of the last set(), once. False when set() was not called since the last draw.
+        bool draw();
 
     private:
         std::shared_ptr<glyphText::Line> m_line;
-        int m_r;
-        int m_g;
-        int m_b;
-        int m_x;
-        int m_y;
-        LARGE_INTEGER m_startTime;
+        std::string m_text;
+        glyphText::Font m_font = {};
+        int m_r = 0;
+        int m_g = 0;
+        int m_b = 0;
+        int m_x = 0;
+        int m_y = 0;
+        double m_alpha = 0.0;
+        bool m_fresh = false;
     };
 
     class CritsGroup {

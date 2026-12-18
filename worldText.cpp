@@ -505,36 +505,32 @@ void worldText::CritsGroup::add(std::string text, int r, int g, int b, int a) {
     }
 }
 
-worldText::Portrait::Portrait(const std::string& text, int r, int g, int b, const glyphText::Font& font, LPDIRECT3DDEVICE9 device, int x, int y)
-    : m_line(glyphText::makeLine(device, font, text)), m_r(r), m_g(g), m_b(b), m_x(x), m_y(y) {
-    QueryPerformanceCounter(&m_startTime);
+bool worldText::Portrait::set(const std::string& text, int r, int g, int b, double alpha, const glyphText::Font& font, LPDIRECT3DDEVICE9 device, int x, int y) {
+    if (m_line == nullptr || text != m_text || font.face != m_font.face || font.px != m_font.px) {
+        m_line = glyphText::makeLine(device, font, text);
+        m_text = text;
+        m_font = font;
+    }
+    m_r = r;
+    m_g = g;
+    m_b = b;
+    m_alpha = alpha;
+    m_x = x;
+    m_y = y;
+    m_fresh = m_line != nullptr;
+    return m_fresh;
 }
 
-// Same timing as Blizzard's CombatFeedback: hold 0.9s, fade out over the next 0.3s
-static const double portraitHoldTime = 0.9;
-static const double portraitFadeTime = 0.3;
-
-static double portraitElapsed(const LARGE_INTEGER& start) {
-    LARGE_INTEGER now = {};
-    QueryPerformanceCounter(&now);
-    return static_cast<double>(now.QuadPart - start.QuadPart) / static_cast<double>(getPerformanceCounterFrequency().QuadPart);
-}
-
-bool worldText::Portrait::valid() const {
-    return m_line != nullptr;
-}
-
-bool worldText::Portrait::expired() const {
-    return portraitElapsed(m_startTime) > portraitHoldTime + portraitFadeTime;
-}
-
-void worldText::Portrait::draw() const {
-    double fade = (portraitElapsed(m_startTime) - portraitHoldTime) / portraitFadeTime;
-    double alpha = 1.0 - std::fmin(1.0, std::fmax(0.0, fade));
+bool worldText::Portrait::draw() {
+    if (!m_fresh) {
+        return false;
+    }
+    m_fresh = false;
 
     // The text is centered on m_x, m_y
     int x = m_x - m_line->m_width / 2;
     int y = m_y - m_line->m_height / 2;
-    glyphText::draw(*m_line, x + 2, y + 2, D3DCOLOR_ARGB(static_cast<int>(200 * alpha), 0, 0, 0));
-    glyphText::draw(*m_line, x, y, D3DCOLOR_ARGB(static_cast<int>(255 * alpha), m_r, m_g, m_b));
+    glyphText::draw(*m_line, x + 2, y + 2, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    glyphText::draw(*m_line, x, y, D3DCOLOR_ARGB(static_cast<int>(255 * m_alpha), m_r, m_g, m_b));
+    return true;
 }

@@ -25,7 +25,7 @@ void scene_end();
 bool scene_reloadFont();
 void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, worldText::FLOATING_DIRECTION direction);
 void scene_addCritText(std::string text, int r, int g, int b, int a);
-bool scene_addPortraitText(const std::string& key, std::string text, int r, int g, int b, bool big, double uiX, double uiY);
+bool scene_addPortraitText(const std::string& key, const std::string& text, int r, int g, int b, double alpha, bool big, double uiX, double uiY);
 std::string scene_debugText();
 
 void scene_onPlayerEnteringWorld();

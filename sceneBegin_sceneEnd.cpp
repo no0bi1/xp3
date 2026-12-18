@@ -347,11 +347,10 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
             }
 
             for (auto it = portraitTexts.begin(); it != portraitTexts.end();) {
-                if (it->second.expired()) {
+                if (!it->second.draw()) {
                     it = portraitTexts.erase(it);
                     continue;
                 }
-                it->second.draw();
                 it++;
             }
         }
@@ -550,8 +549,8 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
 }
 
 // uiX/uiY are the text's center in screen UI units (frame coordinates times effective scale, origin bottom-left, 768 units tall).
-// Returns true if the text was taken, so the caller knows whether to hide the game's own text.
-bool scene_addPortraitText(const std::string& key, std::string text, int r, int g, int b, bool big, double uiX, double uiY) {
+// Called every frame the hit text is visible; returns true if the text was taken, so the caller can blank the game's own.
+bool scene_addPortraitText(const std::string& key, const std::string& text, int r, int g, int b, double alpha, bool big, double uiX, double uiY) {
     if (scene_inWorld != 1 || scene_isEnabled == false) {
         return false;
     }
@@ -569,12 +568,7 @@ bool scene_addPortraitText(const std::string& key, std::string text, int r, int 
         face = scene_fallbackFace;
     }
     float size = static_cast<float>(big ? scene_portraitFontSize : scene_portraitFontSize - 4);
-    worldText::Portrait portrait(text, r, g, b, { face, size }, scene_lastDXdevice, x, y);
-    if (!portrait.valid()) {
-        return false;
-    }
-    portraitTexts.insert_or_assign(key, std::move(portrait));
-    return true;
+    return portraitTexts[key].set(text, r, g, b, alpha, { face, size }, scene_lastDXdevice, x, y);
 }
 
 void scene_onPlayerEnteringWorld() {
