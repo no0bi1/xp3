@@ -659,6 +659,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_portraitFontSize:Show();
         xpsp3_editBox_combatTextSP3_portraitFontName:Show();
         xpsp3_fontString_combatTextSP3_portrait:Show();
+        xpsp3_fontString_combatTextSP3_portraitFont:Show();
         xpsp3_button_combatTextSP3_nextFont:Show();
         xpsp3_button_combatTextSP3_nextPortraitFont:Show();
         xpsp3_fontString_combatTextSP3_fontSize:Show();
@@ -687,6 +688,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_portraitFontSize:Hide();
         xpsp3_editBox_combatTextSP3_portraitFontName:Hide();
         xpsp3_fontString_combatTextSP3_portrait:Hide();
+        xpsp3_fontString_combatTextSP3_portraitFont:Hide();
         xpsp3_button_combatTextSP3_nextFont:Hide();
         xpsp3_button_combatTextSP3_nextPortraitFont:Hide();
         xpsp3_fontString_combatTextSP3_fontSize:Hide();

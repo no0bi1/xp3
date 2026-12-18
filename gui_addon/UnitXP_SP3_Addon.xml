@@ -8,7 +8,7 @@
 	<Frame name="xpsp3Frame" toplevel="true" movable="true" enableMouse="true" enableKeyboard="true" hidden="true">
 		<TitleRegion setAllPoints="true"/>
 		<Size>
-			<AbsDimension x="550" y="495"/>
+			<AbsDimension x="550" y="530"/>
 		</Size>
 		<Anchors>
 			<Anchor point="CENTER" relativeTo="UIParent" />
@@ -98,7 +98,7 @@
 					</Anchors>
 				</FontString>
                 
-				<FontString name="xpsp3_fontString_combatTextSP3_portrait" inherits="GameFontNormal" text="Hits:" justifyH="LEFT" justifyV="TOP">
+				<FontString name="xpsp3_fontString_combatTextSP3_portrait" inherits="GameFontNormal" text="Portrait:" justifyH="LEFT" justifyV="TOP">
 					<Size x="200" y="440" />
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
@@ -108,12 +108,22 @@
 						</Anchor>
 					</Anchors>
 				</FontString>
+				<FontString name="xpsp3_fontString_combatTextSP3_portraitFont" inherits="GameFontNormal" text="Font:" justifyH="LEFT" justifyV="TOP">
+					<Size x="200" y="440" />
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
+							<Offset>
+								<AbsDimension x="295" y="-425"/>
+							</Offset>
+						</Anchor>
+					</Anchors>
+				</FontString>
                 <FontString inherits="GameFontNormal" text="Targeting functions could be accessed via Key Bindings Menu" justifyH="CENTER" justifyV="TOP">
 					<Size x="550" y="430" />
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="0" y="-430"/>
+								<AbsDimension x="0" y="-465"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -643,7 +653,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="343" y="-380"/>
+							<AbsDimension x="372" y="-380"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -780,11 +790,11 @@
 				<FontString inherits="ChatFontNormal" />
 			</EditBox>
 			<EditBox name="xpsp3_editBox_combatTextSP3_portraitFontName" autoFocus="false" numeric="false">
-				<Size x="64" y="32" />
+				<Size x="150" y="32" />
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="410" y="-380"/>
+							<AbsDimension x="336" y="-415"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -859,7 +869,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="490" y="-384"/>
+							<AbsDimension x="490" y="-419"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
