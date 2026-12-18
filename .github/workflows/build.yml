@@ -113,5 +113,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UnitXP-SP3-v89-x86
-          path: UnitXP_SP3.dll
+          path: |
+            UnitXP_SP3.dll
+            UnitXP_SP3_Addon
           if-no-files-found: error
