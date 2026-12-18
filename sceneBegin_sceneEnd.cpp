@@ -28,6 +28,7 @@ static bool scene_attemptFontsReset = false;
 static std::list<worldText::Floating> floatingTexts{};
 static std::unordered_map<uint64_t, worldText::CritsGroup> critsGroups{};
 static std::list<worldText::Floating> smallFloatingTexts{};
+static std::unordered_map<std::string, worldText::Portrait> portraitTexts{};
 static bool scene_checkIfD3D = false;
 static std::string scene_disableReason{};
 
@@ -694,6 +695,17 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
                 }
                 it++;
             }
+
+            for (auto it = portraitTexts.begin(); it != portraitTexts.end();) {
+                if (it->second.expired()) {
+                    it = portraitTexts.erase(it);
+                    continue;
+                }
+                bool serif = it->second.m_serif;
+                ID3DXFont* font = it->second.m_big ? (serif ? scene_selected : scene_fallback) : (serif ? scene_selectedSmall : scene_fallbackSmall);
+                it->second.draw(font, scene_sprite);
+                it++;
+            }
         }
         scene_sprite->End();
     }
@@ -913,6 +925,26 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
     }
 
     it->second.add(text, r, g, b, a);
+}
+
+// uiX/uiY are the text's center in screen UI units (frame coordinates times effective scale, origin bottom-left, 768 units tall).
+// Returns true if the text was taken, so the caller knows whether to hide the game's own text.
+bool scene_addPortraitText(const std::string& key, std::string text, int r, int g, int b, bool big, double uiX, double uiY) {
+    if (scene_inWorld != 1 || scene_isEnabled == false) {
+        return false;
+    }
+    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallbackSmall == NULL || scene_selectedSmall == NULL
+        || scene_fallback == NULL || scene_selected == NULL) {
+        return false;
+    }
+
+    RECT winSize = vanilla1121_gameClientRect();
+    double pixelsPerUnit = static_cast<double>(winSize.bottom - winSize.top) / 768.0;
+    int x = static_cast<int>(uiX * pixelsPerUnit);
+    int y = static_cast<int>((winSize.bottom - winSize.top) - uiY * pixelsPerUnit);
+
+    portraitTexts.insert_or_assign(key, worldText::Portrait(text, r, g, b, big, utf8_canBeRendered(utf8_to_utf16(text)), x, y));
+    return true;
 }
 
 void scene_onPlayerEnteringWorld() {

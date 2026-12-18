@@ -109,6 +109,25 @@ namespace worldText {
         LARGE_INTEGER m_pushStartTime;
     };
 
+    // Hit text over a unit frame portrait. Anchored to a screen position, replaced by the next text for the same key.
+    class Portrait {
+    public:
+        Portrait(std::string text, int r, int g, int b, bool big, bool serif, int x, int y);
+        bool expired() const;
+        void draw(ID3DXFont* font, ID3DXSprite* sprite) const;
+
+        bool m_big;
+        bool m_serif;
+    private:
+        std::string m_text;
+        int m_r;
+        int m_g;
+        int m_b;
+        int m_x;
+        int m_y;
+        LARGE_INTEGER m_startTime;
+    };
+
     class CritsGroup {
     public:
         CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);

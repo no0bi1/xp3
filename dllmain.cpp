@@ -80,6 +80,18 @@ int __fastcall detoured_UnitXP(void* L) {
             lua_pushboolean(L, scene_isEnabled);
             return 1;
         }
+        else if (cmd == "portraitText" && lua_gettop(L) >= 9) {
+            // key, text, r, g, b (0.0-1.0), big (1/0), center x, center y in screen UI units
+            double c[3] = {};
+            for (int i = 0; i < 3; i++) {
+                c[i] = std::fmin(255.0, std::fmax(0.0, lua_tonumber(L, 4 + i) * 255.0));
+            }
+            bool taken = scene_addPortraitText(lua_tostring(L, 2), lua_tostring(L, 3),
+                static_cast<int>(c[0]), static_cast<int>(c[1]), static_cast<int>(c[2]),
+                lua_tonumber(L, 7) != 0.0, lua_tonumber(L, 8), lua_tonumber(L, 9));
+            lua_pushboolean(L, taken);
+            return 1;
+        }
         else if (cmd == "inSight" && lua_gettop(L) >= 3) {
             int result = UnitXP_inSight(lua_tostring(L, 2), lua_tostring(L, 3));
             if (result >= 0) {

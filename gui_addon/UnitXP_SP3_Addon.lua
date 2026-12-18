@@ -206,6 +206,32 @@ function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g
     end
 end
 
+-- Unit frame portrait hit text (PlayerFrame, TargetFrame, PetFrame, PartyMemberFrameN).
+-- The game builds the text and color; we read them back and let the DLL draw them with the combat text font.
+local original_CombatFeedback_OnCombatEvent = nil;
+
+function UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent(event, flags, amount, type)
+    original_CombatFeedback_OnCombatEvent(event, flags, amount, type);
+    if not UnitXP_SP3_Addon["combatTextSP3"] then
+        return;
+    end
+
+    local fs = this.feedbackText;
+    local text = fs:GetText();
+    if not text or text == "" then
+        return;
+    end
+    local cx, cy = fs:GetCenter();
+    local scale = fs:GetEffectiveScale();
+    local r, g, b = fs:GetTextColor();
+    local big = (flags == "CRITICAL" or flags == "CRUSHING") and 1 or 0;
+
+    local ok, taken = pcall(UnitXP, "portraitText", fs:GetName(), text, r, g, b, big, cx * scale, cy * scale);
+    if ok and taken then
+        fs:Hide();
+    end
+end
+
 local function UnitXP_SP3_combatTextSP3_debugText()
     local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "debugText");
     if not test then
@@ -1161,6 +1187,8 @@ function UnitXP_SP3_OnEvent(event)
             xpsp3Frame:RegisterEvent("PLAYER_LEAVING_WORLD");
             original_CombatText_AddMessage = CombatText_AddMessage;
             CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
+            original_CombatFeedback_OnCombatEvent = CombatFeedback_OnCombatEvent;
+            CombatFeedback_OnCombatEvent = UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent;
 
         else
             UnitXP_SP3_Print("UnitXP Service Pack 3 didn't load properly.");
