@@ -326,6 +326,22 @@ local function UnitXP_SP3_combatTextSP3_fontName(name)
     return UnitXP_SP3_Addon["combatTextSP3_fontName"];
 end
 
+local function UnitXP_SP3_combatTextSP3_portraitFontSize(size)
+    local test, result = pcall(UnitXP, "combatTextSP3", "setPortraitFontSize", size);
+    if test and type(result) == "number" then
+        UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = result;
+    end
+    return UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"];
+end
+
+local function UnitXP_SP3_combatTextSP3_portraitFontName(name)
+    local test, result = pcall(UnitXP, "combatTextSP3", "setPortraitFontName", name);
+    if test and type(result) == "string" then
+        UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = result;
+    end
+    return UnitXP_SP3_Addon["combatTextSP3_portraitFontName"];
+end
+
 local UNITXP_SP3_CLIENT_FONTS = { "FRIZQT__", "ARIALN", "MORPHEUS", "SKURRI" };
 
 -- Called by the "Next" button beside the font box. A font that is not one of the client's starts the cycle over.
@@ -643,6 +659,9 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_fontSize:Show();
         xpsp3_editBox_combatTextSP3_nameplateHeight:Show();
         xpsp3_editBox_combatTextSP3_fontName:Show();
+        xpsp3_editBox_combatTextSP3_portraitFontSize:Show();
+        xpsp3_editBox_combatTextSP3_portraitFontName:Show();
+        xpsp3_fontString_combatTextSP3_portrait:Show();
         xpsp3_button_combatTextSP3_nextFont:Show();
         xpsp3_fontString_combatTextSP3_fontSize:Show();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Show();
@@ -656,12 +675,20 @@ function UnitXP_SP3_reloadConfig()
 
         UnitXP_SP3_combatTextSP3_fontName(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
         xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
+
+        UnitXP_SP3_combatTextSP3_portraitFontSize(UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"]);
+        xpsp3_editBox_combatTextSP3_portraitFontSize:SetNumber(UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"]);
+        UnitXP_SP3_combatTextSP3_portraitFontName(UnitXP_SP3_Addon["combatTextSP3_portraitFontName"]);
+        xpsp3_editBox_combatTextSP3_portraitFontName:SetText(UnitXP_SP3_Addon["combatTextSP3_portraitFontName"]);
     else
         UnitXP_SP3_combatTextSP3("disable");
         xpsp3_checkButton_combatTextSP3:SetChecked(false);
         xpsp3_editBox_combatTextSP3_fontSize:Hide();
         xpsp3_editBox_combatTextSP3_nameplateHeight:Hide();
         xpsp3_editBox_combatTextSP3_fontName:Hide();
+        xpsp3_editBox_combatTextSP3_portraitFontSize:Hide();
+        xpsp3_editBox_combatTextSP3_portraitFontName:Hide();
+        xpsp3_fontString_combatTextSP3_portrait:Hide();
         xpsp3_button_combatTextSP3_nextFont:Hide();
         xpsp3_fontString_combatTextSP3_fontSize:Hide();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Hide();
@@ -811,6 +838,8 @@ local function UnitXP_SP3_freshDefaults()
     t["combatTextSP3_fontSize"] = 40;
     t["combatTextSP3_nameplateHeight"] = 55;
     t["combatTextSP3_fontName"] = UNITXP_SP3_DEFAULT_FONT;
+    t["combatTextSP3_portraitFontSize"] = 28;
+    t["combatTextSP3_portraitFontName"] = UNITXP_SP3_DEFAULT_FONT;
     t["hideEXPtext"] = false;
     t["perfectScreenshot"] = false;
 
@@ -859,6 +888,10 @@ function UnitXP_SP3_resetAll()
     UnitXP_SP3_combatTextSP3_fontSize(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
     UnitXP_SP3_combatTextSP3_nameplateHeight(UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"]);
     UnitXP_SP3_combatTextSP3_fontName(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
+    UnitXP_SP3_combatTextSP3_portraitFontSize(UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"]);
+    UnitXP_SP3_combatTextSP3_portraitFontName(UnitXP_SP3_Addon["combatTextSP3_portraitFontName"]);
+    xpsp3_editBox_combatTextSP3_portraitFontSize:SetNumber(UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"]);
+    xpsp3_editBox_combatTextSP3_portraitFontName:SetText(UnitXP_SP3_Addon["combatTextSP3_portraitFontName"]);
     xpsp3_editBox_combatTextSP3_fontSize:SetNumber(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
     xpsp3_editBox_combatTextSP3_nameplateHeight:SetNumber(UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"]);
     xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
@@ -888,6 +921,8 @@ function UnitXP_SP3_UI_OnClick(widget)
     xpsp3_editBox_combatTextSP3_fontSize:ClearFocus();
     xpsp3_editBox_combatTextSP3_nameplateHeight:ClearFocus();
     xpsp3_editBox_combatTextSP3_fontName:ClearFocus();
+    xpsp3_editBox_combatTextSP3_portraitFontSize:ClearFocus();
+    xpsp3_editBox_combatTextSP3_portraitFontName:ClearFocus();
     xpsp3_editBox_deprioritizeTargetNameplateDelay:ClearFocus();
     xpsp3_editBox_nameplateRange:ClearFocus();
 
@@ -909,6 +944,12 @@ function UnitXP_SP3_UI_OnClick(widget)
         end
         if string.find(widget:GetName(), "_combatTextSP3_fontName") then
             UnitXP_SP3_combatTextSP3_fontName(widget:GetText());
+        end
+        if string.find(widget:GetName(), "_combatTextSP3_portraitFontSize") then
+            UnitXP_SP3_combatTextSP3_portraitFontSize(widget:GetNumber());
+        end
+        if string.find(widget:GetName(), "_combatTextSP3_portraitFontName") then
+            UnitXP_SP3_combatTextSP3_portraitFontName(widget:GetText());
         end
         if string.find(widget:GetName(), "_deprioritizeTargetNameplateDelay") then
             local seconds = widget:GetNumber();
@@ -1151,6 +1192,8 @@ function UnitXP_SP3_OnEvent(event)
             UnitXP_SP3_Addon["combatTextSP3_fontSize"] = 40;
             UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = 55;
             UnitXP_SP3_Addon["combatTextSP3_fontName"] = "Friz Quadrata TT";
+            UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = 28;
+            UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "Friz Quadrata TT";
             UnitXP_SP3_Addon["hideEXPtext"] = false;
             UnitXP_SP3_Addon["perfectScreenshot"] = false;
 
@@ -1187,6 +1230,12 @@ function UnitXP_SP3_OnEvent(event)
             end
             if UnitXP_SP3_Addon["nameplateRange"] == nil then
                 UnitXP_SP3_Addon["nameplateRange"] = 20;
+            end
+            if UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] == nil then
+                UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = 28;
+            end
+            if UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] == nil then
+                UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "Friz Quadrata TT";
             end
         -- Default combat text font is now Blizzard's Friz Quadrata (loaded from the MPQ by the DLL).
         if UnitXP_SP3_Addon["combatTextSP3_fontName"] == nil

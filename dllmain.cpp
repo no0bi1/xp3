@@ -706,6 +706,19 @@ int __fastcall detoured_UnitXP(void* L) {
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
+            if (subcmd == "setPortraitFontSize" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                scene_portraitFontSize = static_cast<int>(std::fmin(100.0, std::fmax(10.0, lua_tonumber(L, 3))));
+                lua_pushnumber(L, scene_portraitFontSize);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
+            if (subcmd == "setPortraitFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
+                std::string name = lua_tostring(L, 3);
+                scene_portraitFontName = name.find_first_not_of(" \t\r\n") == std::string::npos ? "Friz Quadrata TT" : name;
+                lua_pushstring(L, scene_portraitFontName);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
             if (subcmd == "debugText") {
                 lua_pushstring(L, scene_debugText());
                 lua_pushboolean(L, scene_isEnabled);

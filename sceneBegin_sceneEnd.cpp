@@ -48,6 +48,9 @@ int scene_fontSize = 36;
 // ChatGPT: Microsoft YaHei is an Unicode font and it exists even on English Windows Vista
 const static std::string scene_fallbackFontName{ u8"Microsoft YaHei" };
 std::string scene_userSelectedFontName{ scene_fallbackFontName };
+// Unit frame portrait hit text has its own font; the addon sends the saved values on load
+std::string scene_portraitFontName{ scene_fallbackFontName };
+int scene_portraitFontSize = 28;
 
 void scene_init() {
     scene_isEnabled = true;
@@ -561,7 +564,12 @@ bool scene_addPortraitText(const std::string& key, std::string text, int r, int 
     int x = static_cast<int>(uiX * pixelsPerUnit);
     int y = static_cast<int>((winSize.bottom - winSize.top) - uiY * pixelsPerUnit);
 
-    worldText::Portrait portrait(text, r, g, b, scene_font(scene_faceFor(text), big ? 0 : -4), scene_lastDXdevice, x, y);
+    const glyphText::Face* face = glyphText::face(scene_portraitFontName);
+    if (face == NULL || !glyphText::covers(face, utf8_to_utf16(text))) {
+        face = scene_fallbackFace;
+    }
+    float size = static_cast<float>(big ? scene_portraitFontSize : scene_portraitFontSize - 4);
+    worldText::Portrait portrait(text, r, g, b, { face, size }, scene_lastDXdevice, x, y);
     if (!portrait.valid()) {
         return false;
     }

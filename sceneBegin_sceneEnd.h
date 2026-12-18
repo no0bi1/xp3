@@ -12,6 +12,8 @@ extern bool scene_isEnabled;
 extern bool scene_useXP3combatText;
 extern bool scene_hideEXPtext;
 extern int scene_fontSize;
+extern int scene_portraitFontSize;
+extern std::string scene_portraitFontName;
 extern LPDIRECT3DDEVICE9 scene_lastDXdevice;
 extern std::string scene_userSelectedFontName;
 // The fonts are reloaded right after Present() is done, when the game is not between BeginScene() and EndScene().
