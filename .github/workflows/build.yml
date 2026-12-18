@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - 'claude/**'
 
 jobs:
   build:
@@ -91,26 +92,6 @@ jobs:
           test -f xwinSDK/crt/lib/x86/libcmt.lib
 
           echo "Windows SDK validation passed."
-
-      - name: Download DirectX 9 headers
-        shell: bash
-        run: |
-          set -euxo pipefail
-
-          curl -fL \
-            "https://www.nuget.org/api/v2/package/Microsoft.DXSDK.D3DX/9.29.952.8" \
-            -o /tmp/d3dx.nupkg
-
-          mkdir -p /tmp/d3dx d3d9x_headers
-          unzip -q /tmp/d3dx.nupkg -d /tmp/d3dx
-
-          header="$(find /tmp/d3dx -name d3dx9.h -print -quit)"
-          test -n "$header"
-
-          cp "$(dirname "$header")"/* d3d9x_headers/
-          test -f d3d9x_headers/d3dx9.h
-
-          echo "DirectX 9 headers validated."
 
       - name: Build 32-bit DLL
         shell: bash

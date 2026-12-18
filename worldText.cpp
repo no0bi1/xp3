@@ -6,7 +6,6 @@
 
 #include "worldText.h"
 #include "Vanilla1121_functions.h"
-#include "utf8_to_utf16.h"
 #include "inSight.h"
 #include "distanceBetween.h"
 
@@ -14,11 +13,9 @@ const int worldText::animationFPS = 180;
 uint64_t worldText::Floating::m_instanceCount = 0;
 double worldText::nameplateHeight = 55.0f;
 
-worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
-    m_text = text;
+worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, const glyphText::Font& font, LPDIRECT3DDEVICE9 device) {
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_unitGUID("player");
-    m_serif = serif;
     m_r = r;
     m_g = g;
     m_b = b;
@@ -31,8 +28,8 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
     QueryPerformanceCounter(&m_startTime);
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = font->DrawTextW(NULL, utf8_to_utf16(text).c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
-    m_width = m_rect.right;
+    glyphText::measure(font, text, m_width, m_height);
+    m_line = glyphText::makeLine(device, font, text);
 
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
     m_totalTime = 1.9;
@@ -58,13 +55,13 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
         m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
     }
 
-    update(font, sprite, device);
+    update();
 }
 
-int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
-    m_font = font;
-    m_device = device;
-    m_sprite = sprite;
+int worldText::Floating::update() {
+    if (m_line == NULL) {
+        return -1;
+    }
 
     LARGE_INTEGER now = {};
     QueryPerformanceCounter(&now);
@@ -149,33 +146,26 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
 }
 
 void worldText::Floating::draw() {
-    RECT shadowRect = {};
-    CopyRect(&shadowRect, &m_rect);
-    shadowRect.left += m_shadowWeight;
-    shadowRect.right += m_shadowWeight;
+    int shadowX = m_rect.left + m_shadowWeight;
+    int shadowY = m_rect.top;
 
     if (m_playerGUID == m_stickToGUID) {
-        shadowRect.top += m_shadowWeight;
-        shadowRect.bottom += m_shadowWeight;
+        shadowY += m_shadowWeight;
     }
     else {
-        shadowRect.left += m_shadowWeight;
-        shadowRect.right += m_shadowWeight;
-        shadowRect.top -= m_shadowWeight;
-        shadowRect.bottom -= m_shadowWeight;
+        shadowX += m_shadowWeight;
+        shadowY -= m_shadowWeight;
     }
 
-    m_font->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_font->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    glyphText::draw(*m_line, shadowX, shadowY, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    glyphText::draw(*m_line, m_rect.left, m_rect.top, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
 }
 
 void worldText::Floating::fastForward(int ffDistance) {
     m_startTime.QuadPart -= static_cast<LONGLONG>((static_cast<double>(ffDistance) / static_cast<double>(m_floatingDistance)) * m_totalTime * animationFPS) * m_timingPrecision.QuadPart;
 }
 
-worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
-    m_text = text;
-    m_serif = serif;
+worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, const glyphText::Font& fontNormal, const glyphText::Font& fontBig, LPDIRECT3DDEVICE9 device) {
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_unitGUID("player");
     m_totalTime = 2.2;
@@ -185,9 +175,8 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_b = b;
     m_a = a;
     m_alpha = 1.0;
-    m_alpha_forHugeFont = 0.0;
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
-    m_drawFormat = DT_LEFT;
+    m_drawBig = false;
     m_pushStartX = 0;
     m_pushStartY = 0;
     m_pushEndX = 0;
@@ -197,11 +186,11 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     QueryPerformanceCounter(&m_startTime);
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = fontHuge->DrawTextW(NULL, utf8_to_utf16(text).c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
-    m_width = m_rect.right;
+    glyphText::measure(fontBig, text, m_width, m_height);
+    m_lineNormal = glyphText::makeLine(device, fontNormal, text);
+    m_lineBig = glyphText::makeLine(device, fontBig, text);
 
     m_shadowWeight = 2;
-    m_fontDraw = m_fontNormal;
 
     float useScale = std::stof(vanilla1121_getCVar("useUiScale"));
     float uiScale = 1.0f;
@@ -222,15 +211,13 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
         m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
     }
 
-    update(fontNormal, fontBig, fontHuge, sprite, device);
+    update();
 }
 
-int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
-    m_fontNormal = fontNormal;
-    m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
-    m_device = device;
-    m_sprite = sprite;
+int worldText::Crit::update() {
+    if (m_lineNormal == NULL || m_lineBig == NULL) {
+        return -1;
+    }
 
     LARGE_INTEGER now = {};
     QueryPerformanceCounter(&now);
@@ -277,25 +264,13 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         double totalFrameCount = m_totalTime * animationFPS;
 
         if (elapsed < 0.2 * animationFPS) {
-            m_fontDraw = m_fontNormal;
-            m_drawFormat = DT_CENTER | DT_VCENTER;
-            m_alpha_forHugeFont = 0.0;
+            m_drawBig = false;
             m_alpha = elapsed / (0.2 * animationFPS);
             m_alpha = std::fmax(0.0, m_alpha);
             m_alpha = std::fmin(1.0, m_alpha);
         }
-        /*else if (elapsed < 0.4 * animationFPS) {
-            m_fontDraw = m_fontBig;
-            m_drawFormat = DT_LEFT;
-            m_alpha = 1.0;
-            m_alpha_forHugeFont = 1.0 - (elapsed - 0.2 * animationFPS) / (0.2 * animationFPS);
-            m_alpha_forHugeFont = std::fmax(0.0, m_alpha_forHugeFont);
-            m_alpha_forHugeFont = std::fmin(1.0, m_alpha_forHugeFont);
-        }*/
         else {
-            m_fontDraw = m_fontBig;
-            m_drawFormat = DT_LEFT;
-            m_alpha_forHugeFont = 0.0;
+            m_drawBig = true;
 
             double fadeOut = m_fadeOutTime * animationFPS;
             if (elapsed > fadeOut) {
@@ -365,57 +340,44 @@ bool worldText::Crit::intersect(const RECT& rect) const {
 }
 
 void worldText::Crit::draw() {
-    RECT shadowRect = {};
-    CopyRect(&shadowRect, &m_rect);
-    shadowRect.left += m_shadowWeight;
-    shadowRect.right += m_shadowWeight;
+    const glyphText::Line& line = m_drawBig ? *m_lineBig : *m_lineNormal;
 
+    // The normal sized text is centered in the rect of the big one
+    int x = m_rect.left;
+    int y = m_rect.top;
+    if (!m_drawBig) {
+        x += (m_rect.right - m_rect.left - line.m_width) / 2;
+        y += (m_rect.bottom - m_rect.top - line.m_height) / 2;
+    }
+
+    int shadowX = x + m_shadowWeight;
+    int shadowY = y;
     if (m_stickToGUID == m_playerGUID) {
-        shadowRect.top += m_shadowWeight;
-        shadowRect.bottom += m_shadowWeight;
+        shadowY += m_shadowWeight;
     }
     else {
-        shadowRect.left += m_shadowWeight;
-        shadowRect.right += m_shadowWeight;
-        shadowRect.top -= m_shadowWeight;
-        shadowRect.bottom -= m_shadowWeight;
+        shadowX += m_shadowWeight;
+        shadowY -= m_shadowWeight;
     }
 
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
-
-    /*if (m_alpha_forHugeFont > 0.0) {
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha_forHugeFont), 0, 0, 0));
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha_forHugeFont), m_r, m_g, m_b));
-    }*/
+    glyphText::draw(line, shadowX, shadowY, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    glyphText::draw(line, x, y, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
 }
 
-worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device)
+worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, const glyphText::Font& fontNormal, const glyphText::Font& fontBig, LPDIRECT3DDEVICE9 device)
     : m_crits{} {
     m_stickToGUID = stickToGUID;
     m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
     m_fontNormal = fontNormal;
     m_device = device;
-    m_sprite = sprite;
-    m_serif = serif;
 
-    RECT rectTemp = {};
-    SetRect(&rectTemp, 0, 0, 1, 1);
-    m_pushHeight = fontBig->DrawTextW(NULL, utf8_to_utf16("88888").c_str(), -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
-    m_pushWidth = rectTemp.right;
+    glyphText::measure(fontBig, "88888", m_pushWidth, m_pushHeight);
 }
 
-int worldText::CritsGroup::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
-    m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
-    m_fontNormal = fontNormal;
-    m_device = device;
-    m_sprite = sprite;
-
+int worldText::CritsGroup::update() {
     bool end = true;
     for (auto it = m_crits.begin(); it != m_crits.end();) {
-        int result = it->second.second.update(m_fontNormal, m_fontBig, m_fontHuge, m_sprite, m_device);
+        int result = it->second.second.update();
         if (result >= 0) {
             end = false;
             it->second.first = result;
@@ -452,7 +414,7 @@ void worldText::CritsGroup::draw() {
 }
 
 void worldText::CritsGroup::add(std::string text, int r, int g, int b, int a) {
-    Crit newCrit(text, m_stickToGUID, r, g, b, a, m_fontNormal, m_fontBig, m_fontHuge, m_sprite, m_serif, m_device);
+    Crit newCrit(text, m_stickToGUID, r, g, b, a, m_fontNormal, m_fontBig, m_device);
 
     if (m_crits.find("center") == m_crits.end()) {
         m_crits.insert_or_assign("center", std::make_pair(1, newCrit));

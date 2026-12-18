@@ -548,7 +548,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Alternative style for floating combat text");
-				xpsp3tooltip:AddLine("It requires d3dx9_43.dll which is from DirectX End-User Runtimes",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
@@ -711,7 +710,7 @@
 					<OnEditFocusGained>
            			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
            			xpsp3tooltip:SetText("Change the font of combat text");
-					xpsp3tooltip:AddLine("Input a font name in operating system. Press Enter to confirm",1,1,1);
+					xpsp3tooltip:AddLine("Input a font name in operating system, or a client font: FRIZQT__, ARIALN, MORPHEUS, SKURRI. Press Enter to confirm",1,1,1);
            			xpsp3tooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
@@ -723,6 +722,32 @@
 				</Scripts>
 				<FontString inherits="ChatFontNormal" />
 			</EditBox>
+			<Button name="xpsp3_button_combatTextSP3_nextFont" parent="xpsp3Frame" inherits="GameMenuButtonTemplate" text="Next">
+				<Size>
+					<AbsDimension x="50" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="490" y="-349"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+					UnitXP_SP3_nextClientFont();
+				</OnClick>
+					<OnEnter>
+					xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
+					xpsp3tooltip:SetText("Next client font");
+					xpsp3tooltip:AddLine("Cycles through the fonts of the game client: FRIZQT__, ARIALN, MORPHEUS, SKURRI",1,1,1);
+					xpsp3tooltip:Show();
+				</OnEnter>
+					<OnLeave>
+					xpsp3tooltip:Hide();
+				</OnLeave>
+				</Scripts>
+			</Button>
 			<EditBox name="xpsp3_editBox_FPScap" letters="3" autoFocus="false" numeric="true">
 				<Size x="50" y="32" />
 				<Anchors>

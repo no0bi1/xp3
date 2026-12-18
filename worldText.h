@@ -5,8 +5,9 @@
 #include <utility>
 
 #include <Windows.h>
-#include <d3dx9.h>
+#include <memory>
 
+#include "glyphText.h"
 #include "performanceProfiling.h"
 
 namespace worldText {
@@ -17,27 +18,22 @@ namespace worldText {
 
     class Floating {
     public:
-        Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, const glyphText::Font& font, LPDIRECT3DDEVICE9 device);
 
         // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        int update();
         void draw();
         void fastForward(int ffDistance);
 
         RECT m_rect;
-        bool m_serif;
     private:
-        std::string m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
         int m_r;
         int m_g;
         int m_b;
         int m_a;
-        LPDIRECT3DDEVICE9 m_device;
-        ID3DXFont* m_font;
-        ID3DXSprite* m_sprite;
+        std::shared_ptr<glyphText::Line> m_line;
         LARGE_INTEGER m_startTime;
         int m_width;
         int m_height;
@@ -62,20 +58,17 @@ namespace worldText {
 
     class Crit {
     public:
-        Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, const glyphText::Font& fontNormal, const glyphText::Font& fontBig, LPDIRECT3DDEVICE9 device);
 
         // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        int update();
 
         void draw();
         void push(int toX, int toY);
         bool intersect(const RECT& rect) const;
 
         RECT m_rect;
-        bool m_serif;
     private:
-        std::string m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
         int m_r;
@@ -85,13 +78,9 @@ namespace worldText {
 
         // Additional alpha blending
         double m_alpha;
-        double m_alpha_forHugeFont;
-        ID3DXFont* m_fontNormal;
-        ID3DXFont* m_fontBig;
-        ID3DXFont* m_fontHuge;
-        ID3DXFont* m_fontDraw;
-        LPDIRECT3DDEVICE9 m_device;
-        ID3DXSprite* m_sprite;
+        std::shared_ptr<glyphText::Line> m_lineNormal;
+        std::shared_ptr<glyphText::Line> m_lineBig;
+        bool m_drawBig;
         LARGE_INTEGER m_startTime;
         LARGE_INTEGER m_timingPrecision;
         double m_totalTime;
@@ -101,7 +90,6 @@ namespace worldText {
         int m_floatingDistance;
         int m_width;
         int m_height;
-        DWORD m_drawFormat;
         int m_pushStartX;
         int m_pushStartY;
         int m_pushEndX;
@@ -130,24 +118,20 @@ namespace worldText {
 
     class CritsGroup {
     public:
-        CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        CritsGroup(uint64_t stickToGUID, const glyphText::Font& fontNormal, const glyphText::Font& fontBig, LPDIRECT3DDEVICE9 device);
 
         // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        int update();
 
         void draw();
         bool intersect(const RECT& rect) const;
         void add(std::string text, int r, int g, int b, int a);
 
-        bool m_serif;
     private:
         uint64_t m_stickToGUID;
-        ID3DXFont* m_fontNormal;
-        ID3DXFont* m_fontBig;
-        ID3DXFont* m_fontHuge;
+        glyphText::Font m_fontNormal;
+        glyphText::Font m_fontBig;
         LPDIRECT3DDEVICE9 m_device;
-        ID3DXSprite* m_sprite;
         std::unordered_map< std::string, std::pair<int, Crit> > m_crits; // pair = {update result, the Crit instance}
         int m_pushWidth;
         int m_pushHeight;

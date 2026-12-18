@@ -10,10 +10,6 @@ XWIN_ROOT       = ./xwinSDK
 # https://github.com/TsudaKageyu/minhook
 MINHOOK_DIR     = ./MinHook_134
 
-# Modern Windows SDK no longer has D3DX9 headers
-# Grab them from elder Windows SDK or DirectX 9 SDK
-D3DX_INCLUDES   = ./d3d9x_headers
-
 # --- Project Files ---
 TARGET   = UnitXP_SP3.dll
 SRCS     =  \
@@ -26,6 +22,7 @@ SRCS     =  \
             gameEvent.cpp \
             gameQuit.cpp \
             gameSocket.cpp \
+            glyphText.cpp \
             inSight.cpp \
             LuaDebug.cpp \
             modernNameplateDistance.cpp \
@@ -47,7 +44,7 @@ SRCS     =  \
             $(MINHOOK_DIR)/src/trampoline.c
 
 OBJS = $(patsubst %.cpp,%.obj,$(patsubst %.c,%.obj,$(SRCS)))
-LIBS     = user32.lib kernel32.lib gdi32.lib libcmt.lib
+LIBS     = user32.lib kernel32.lib gdi32.lib advapi32.lib libcmt.lib
 
 # --- Compiler & Linker Flags ---
 # It seems /O2 would crash the game.
@@ -65,8 +62,7 @@ CXXFLAGS = --target=$(TRIPLE) \
             -imsvc "$(XWIN_ROOT)/sdk/include/ucrt" \
             -imsvc "$(XWIN_ROOT)/sdk/include/um" \
             -imsvc "$(XWIN_ROOT)/sdk/include/shared" \
-            -imsvc "$(MINHOOK_DIR)/include" \
-            -imsvc "$(D3DX_INCLUDES)"
+            -imsvc "$(MINHOOK_DIR)/include"
 
 LDFLAGS  = /NOLOGO /DLL /MACHINE:X86 /OPT:REF /OPT:ICF /SAFESEH \
             /NXCOMPAT /FUNCTIONPADMIN \
