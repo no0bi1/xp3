@@ -714,7 +714,7 @@ int __fastcall detoured_UnitXP(void* L) {
             }
             if (subcmd == "setPortraitFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
                 std::string name = lua_tostring(L, 3);
-                scene_portraitFontName = name.find_first_not_of(" \t\r\n") == std::string::npos ? "Friz Quadrata TT" : name;
+                scene_portraitFontName = name.find_first_not_of(" \t\r\n") == std::string::npos ? "FRIZQT__" : name;
                 lua_pushstring(L, scene_portraitFontName);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;

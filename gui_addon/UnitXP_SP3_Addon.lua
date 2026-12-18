@@ -845,7 +845,7 @@ local function UnitXP_SP3_freshDefaults()
     t["combatTextSP3_nameplateHeight"] = 55;
     t["combatTextSP3_fontName"] = UNITXP_SP3_DEFAULT_FONT;
     t["combatTextSP3_portraitFontSize"] = 28;
-    t["combatTextSP3_portraitFontName"] = UNITXP_SP3_DEFAULT_FONT;
+    t["combatTextSP3_portraitFontName"] = "FRIZQT__";
     t["hideEXPtext"] = false;
     t["perfectScreenshot"] = false;
 
@@ -1199,7 +1199,7 @@ function UnitXP_SP3_OnEvent(event)
             UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = 55;
             UnitXP_SP3_Addon["combatTextSP3_fontName"] = "Friz Quadrata TT";
             UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = 28;
-            UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "Friz Quadrata TT";
+            UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "FRIZQT__";
             UnitXP_SP3_Addon["hideEXPtext"] = false;
             UnitXP_SP3_Addon["perfectScreenshot"] = false;
 
@@ -1241,7 +1241,7 @@ function UnitXP_SP3_OnEvent(event)
                 UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = 28;
             end
             if UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] == nil then
-                UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "Friz Quadrata TT";
+                UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "FRIZQT__";
             end
         -- Default combat text font is now Blizzard's Friz Quadrata (loaded from the MPQ by the DLL).
         if UnitXP_SP3_Addon["combatTextSP3_fontName"] == nil
