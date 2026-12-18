@@ -100,14 +100,14 @@ namespace worldText {
     // Hit text over a unit frame portrait. Anchored to a screen position, replaced by the next text for the same key.
     class Portrait {
     public:
-        Portrait(std::string text, int r, int g, int b, bool big, bool serif, int x, int y);
+        // NULL line when the texture could not be created; check valid()
+        Portrait(const std::string& text, int r, int g, int b, const glyphText::Font& font, LPDIRECT3DDEVICE9 device, int x, int y);
+        bool valid() const;
         bool expired() const;
-        void draw(ID3DXFont* font, ID3DXSprite* sprite) const;
+        void draw() const;
 
-        bool m_big;
-        bool m_serif;
     private:
-        std::string m_text;
+        std::shared_ptr<glyphText::Line> m_line;
         int m_r;
         int m_g;
         int m_b;

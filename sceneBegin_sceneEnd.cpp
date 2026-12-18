@@ -58,6 +58,7 @@ static void scene_unload() {
     floatingTexts.clear();
     smallFloatingTexts.clear();
     critsGroups.clear();
+    portraitTexts.clear();
     scene_needUnload = false;
     scene_lastDXdevice = NULL;
 }
@@ -275,7 +276,7 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
             it++;
         }
 
-        const bool anyText = !smallFloatingTexts.empty() || !floatingTexts.empty() || !critsGroups.empty();
+        const bool anyText = !smallFloatingTexts.empty() || !floatingTexts.empty() || !critsGroups.empty() || !portraitTexts.empty();
         if (anyText) {
             glyphText::begin(scene_lastDXdevice);
         }
@@ -347,9 +348,7 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
                     it = portraitTexts.erase(it);
                     continue;
                 }
-                bool serif = it->second.m_serif;
-                ID3DXFont* font = it->second.m_big ? (serif ? scene_selected : scene_fallback) : (serif ? scene_selectedSmall : scene_fallbackSmall);
-                it->second.draw(font, scene_sprite);
+                it->second.draw();
                 it++;
             }
         }
@@ -553,8 +552,7 @@ bool scene_addPortraitText(const std::string& key, std::string text, int r, int 
     if (scene_inWorld != 1 || scene_isEnabled == false) {
         return false;
     }
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallbackSmall == NULL || scene_selectedSmall == NULL
-        || scene_fallback == NULL || scene_selected == NULL) {
+    if (scene_lastDXdevice == NULL || scene_fallbackFace == NULL) {
         return false;
     }
 
@@ -563,7 +561,11 @@ bool scene_addPortraitText(const std::string& key, std::string text, int r, int 
     int x = static_cast<int>(uiX * pixelsPerUnit);
     int y = static_cast<int>((winSize.bottom - winSize.top) - uiY * pixelsPerUnit);
 
-    portraitTexts.insert_or_assign(key, worldText::Portrait(text, r, g, b, big, utf8_canBeRendered(utf8_to_utf16(text)), x, y));
+    worldText::Portrait portrait(text, r, g, b, scene_font(scene_faceFor(text), big ? 0 : -4), scene_lastDXdevice, x, y);
+    if (!portrait.valid()) {
+        return false;
+    }
+    portraitTexts.insert_or_assign(key, std::move(portrait));
     return true;
 }
 
