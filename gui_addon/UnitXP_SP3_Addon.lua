@@ -226,8 +226,7 @@ function UnitXP_SP3_detoured_CombatFeedback_OnCombatEvent(event, flags, amount, 
     local r, g, b = fs:GetTextColor();
     local big = (flags == "CRITICAL" or flags == "CRUSHING") and 1 or 0;
 
-    local ok, taken = pcall(UnitXP, "portraitText", fs:GetName(), text, r, g, b, big, cx * scale, cy * scale);
-    if ok and taken then
+    if UnitXP("portraitText", fs:GetName(), text, r, g, b, big, cx * scale, cy * scale) then
         fs:Hide();
     end
 end
@@ -327,18 +326,12 @@ local function UnitXP_SP3_combatTextSP3_fontName(name)
 end
 
 local function UnitXP_SP3_combatTextSP3_portraitFontSize(size)
-    local test, result = pcall(UnitXP, "combatTextSP3", "setPortraitFontSize", size);
-    if test and type(result) == "number" then
-        UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = result;
-    end
+    UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = UnitXP("combatTextSP3", "setPortraitFontSize", size);
     return UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"];
 end
 
 local function UnitXP_SP3_combatTextSP3_portraitFontName(name)
-    local test, result = pcall(UnitXP, "combatTextSP3", "setPortraitFontName", name);
-    if test and type(result) == "string" then
-        UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = result;
-    end
+    UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = UnitXP("combatTextSP3", "setPortraitFontName", name);
     return UnitXP_SP3_Addon["combatTextSP3_portraitFontName"];
 end
 
@@ -1236,12 +1229,6 @@ function UnitXP_SP3_OnEvent(event)
             end
             if UnitXP_SP3_Addon["nameplateRange"] == nil then
                 UnitXP_SP3_Addon["nameplateRange"] = 20;
-            end
-            if UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] == nil then
-                UnitXP_SP3_Addon["combatTextSP3_portraitFontSize"] = 28;
-            end
-            if UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] == nil then
-                UnitXP_SP3_Addon["combatTextSP3_portraitFontName"] = "FRIZQT__";
             end
         -- Default combat text font is now Blizzard's Friz Quadrata (loaded from the MPQ by the DLL).
         if UnitXP_SP3_Addon["combatTextSP3_fontName"] == nil
