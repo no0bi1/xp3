@@ -345,8 +345,12 @@ end
 local UNITXP_SP3_CLIENT_FONTS = { "FRIZQT__", "ARIALN", "MORPHEUS", "SKURRI" };
 
 -- Called by the "Next" button beside the font box. A font that is not one of the client's starts the cycle over.
-function UnitXP_SP3_nextClientFont()
-    local current = string.upper(tostring(UnitXP_SP3_Addon["combatTextSP3_fontName"]));
+-- portrait = true cycles the portrait hit text font instead of the combat text font
+function UnitXP_SP3_nextClientFont(portrait)
+    local key = portrait and "combatTextSP3_portraitFontName" or "combatTextSP3_fontName";
+    local box = portrait and xpsp3_editBox_combatTextSP3_portraitFontName or xpsp3_editBox_combatTextSP3_fontName;
+    local apply = portrait and UnitXP_SP3_combatTextSP3_portraitFontName or UnitXP_SP3_combatTextSP3_fontName;
+    local current = string.upper(tostring(UnitXP_SP3_Addon[key]));
     if current == "FRIZ QUADRATA TT" then
         current = "FRIZQT__";
     end
@@ -361,7 +365,7 @@ function UnitXP_SP3_nextClientFont()
     end
 
     PlaySound("igMainMenuContinue");
-    xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_combatTextSP3_fontName(UNITXP_SP3_CLIENT_FONTS[nextIndex]));
+    box:SetText(apply(UNITXP_SP3_CLIENT_FONTS[nextIndex]));
 end
 
 local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
@@ -663,6 +667,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_portraitFontName:Show();
         xpsp3_fontString_combatTextSP3_portrait:Show();
         xpsp3_button_combatTextSP3_nextFont:Show();
+        xpsp3_button_combatTextSP3_nextPortraitFont:Show();
         xpsp3_fontString_combatTextSP3_fontSize:Show();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Show();
         xpsp3_fontString_combatTextSP3_fontName:Show();
@@ -690,6 +695,7 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_editBox_combatTextSP3_portraitFontName:Hide();
         xpsp3_fontString_combatTextSP3_portrait:Hide();
         xpsp3_button_combatTextSP3_nextFont:Hide();
+        xpsp3_button_combatTextSP3_nextPortraitFont:Hide();
         xpsp3_fontString_combatTextSP3_fontSize:Hide();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Hide();
         xpsp3_fontString_combatTextSP3_fontName:Hide();
