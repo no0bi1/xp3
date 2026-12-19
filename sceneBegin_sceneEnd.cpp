@@ -83,9 +83,8 @@ static auto p_SFileGetFileSize = reinterpret_cast<SFILEGETFILESIZE>(0x6487F0);
 static auto p_SFileReadFile    = reinterpret_cast<SFILEREADFILE>(0x648460);
 static auto p_SFileCloseFile   = reinterpret_cast<SFILECLOSEFILE>(0x648730);
 
-// The fonts the client ships in its Fonts directory. They can be picked by file name, and Friz Quadrata also by family name.
+// The fonts the client ships in its Fonts directory. They are picked by file name.
 static const char* const scene_clientFonts[] = { "FRIZQT__", "ARIALN", "MORPHEUS", "SKURRI" };
-static const char* const scene_blizzardFontFamily = "Friz Quadrata TT";
 
 static bool scene_blizzardFontTried = false;
 bool scene_blizzardFontLoaded = false;
@@ -123,15 +122,12 @@ static void scene_ensureBlizzardFont() {
         if (data.empty()) {
             continue;
         }
-        if (std::string(stem) == scene_clientFonts[0]) {
-            glyphText::addFace(scene_blizzardFontFamily, std::vector<uint8_t>(data));
-        }
         glyphText::addFace(stem, std::move(data));
     }
 
-    scene_blizzardFontLoaded = glyphText::face(scene_blizzardFontFamily) != NULL;
+    scene_blizzardFontLoaded = glyphText::face(scene_clientFonts[0]) != NULL;
     if (scene_blizzardFontLoaded && scene_userSelectedFontName == scene_fallbackFontName) {
-        scene_userSelectedFontName = scene_blizzardFontFamily;
+        scene_userSelectedFontName = scene_clientFonts[0];
     }
 }
 

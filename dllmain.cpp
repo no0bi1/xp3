@@ -697,7 +697,7 @@ int __fastcall detoured_UnitXP(void* L) {
             if (subcmd == "setFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
                 std::string userFontName = lua_tostring(L, 3);
                 if (userFontName.find_first_not_of(" \t\r\n") == std::string::npos) {
-                    userFontName = "Friz Quadrata TT";
+                    userFontName = "FRIZQT__";
                 }
                 scene_userSelectedFontName = userFontName;
                 scene_needReloadFont = true;
