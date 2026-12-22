@@ -773,6 +773,8 @@ function UnitXP_SP3_reloadConfig()
         xpsp3_checkButton_showInCombatNameplatesNearPlayer:SetChecked(false);
     end
 
+    xpsp3_checkButton_nameplateOverlap:SetChecked(UnitXP_SP3_Addon["nameplateOverlap"]);
+
     if UnitXP_SP3_Addon["weatherAlwaysClear"] then
         UnitXP_SP3_setWeatherAlwaysClear("enable");
         xpsp3_checkButton_weatherAlwaysClear:SetChecked(true);
@@ -838,6 +840,7 @@ local function UnitXP_SP3_freshDefaults()
     t["backgroundFPScap"] = 60;
     t["weatherAlwaysClear"] = false;
     t["hideCritterNameplate"] = true;
+    t["nameplateOverlap"] = false;
     t["combatTextSP3"] = false;
     t["combatTextSP3_fontSize"] = 40;
     t["combatTextSP3_nameplateHeight"] = 55;
@@ -1051,6 +1054,10 @@ function UnitXP_SP3_UI_OnClick(widget)
             UnitXP_SP3_Addon["nameplateCombatFilter"] = widget:GetChecked() and true or false;
         end
 
+        if string.find(widget:GetName(), "_nameplateOverlap") then
+            UnitXP_SP3_Addon["nameplateOverlap"] = widget:GetChecked() and true or false;
+        end
+
         if string.find(widget:GetName(), "_weatherAlwaysClear") then
             UnitXP_SP3_Addon["weatherAlwaysClear"] = widget:GetChecked() and true or false;
         end
@@ -1102,6 +1109,80 @@ function UnitXP_SP3_togglePrioritizeMarkedNameplate()
     UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = not UnitXP_SP3_Addon["prioritizeMarkedNameplate"];
     UnitXP_SP3_reloadConfig();
 end
+
+-- Nameplate overlap for the default nameplates. The client spaces plates by frame
+-- size, so shrink each plate to 1x1 and hang its art on a full size holder,
+-- which also takes the clicks.
+local nameplates = {};
+local worldChildren = 0;
+
+local function holderOnClick()
+    this:GetParent():Click(arg1);
+end
+
+local function addHolder(plate)
+    local objects = { plate:GetRegions() };
+    for _, child in ipairs({ plate:GetChildren() }) do
+        table.insert(objects, child);
+    end
+
+    local holder = CreateFrame("Button", nil, plate);
+    holder:SetPoint("TOP", plate, "TOP", 0, 0);
+    holder:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+    holder:SetScript("OnClick", holderOnClick);
+
+    for _, object in ipairs(objects) do
+        local points = {};
+        for i = 1, object:GetNumPoints() do
+            points[i] = { object:GetPoint(i) };
+        end
+        object:ClearAllPoints();
+        for _, p in ipairs(points) do
+            local anchor = p[2];
+            if anchor == plate then anchor = holder; end
+            object:SetPoint(p[1], anchor, p[3], p[4], p[5]);
+        end
+    end
+    return holder;
+end
+
+local function updateNameplates()
+    local count = WorldFrame:GetNumChildren();
+    if count > worldChildren then
+        local children = { WorldFrame:GetChildren() };
+        for i = worldChildren + 1, count do
+            local region = children[i]:GetRegions();
+            if region and region.GetTexture and region:GetTexture() == "Interface\\Tooltips\\Nameplate-Border" then
+                nameplates[children[i]] = false;
+            end
+        end
+        worldChildren = count;
+    end
+
+    local overlap = UnitXP_SP3_Addon["nameplateOverlap"];
+    local clickable = overlap and not SpellIsTargeting();
+    for plate, holder in pairs(nameplates) do
+        -- the client restores the full size when it reuses a plate
+        if overlap and plate:GetWidth() > 2 then
+            if not holder then
+                holder = addHolder(plate);
+                nameplates[plate] = holder;
+            end
+            holder:SetWidth(plate:GetWidth());
+            holder:SetHeight(plate:GetHeight());
+            plate:SetWidth(1);
+            plate:SetHeight(1);
+        elseif not overlap and holder and plate:GetWidth() <= 2 then
+            plate:SetWidth(holder:GetWidth());
+            plate:SetHeight(holder:GetHeight());
+        end
+        if holder then
+            holder:EnableMouse(clickable);
+        end
+    end
+end
+
+CreateFrame("Frame"):SetScript("OnUpdate", updateNameplates);
 
 -- Recording party members from previous PARTY_MEMBERS_CHANGED events so that we can verify if the party just became full
 local lastRecordedPartyMembers = 0
@@ -1192,6 +1273,7 @@ function UnitXP_SP3_OnEvent(event)
             UnitXP_SP3_Addon["backgroundFPScap"] = 60;
             UnitXP_SP3_Addon["weatherAlwaysClear"] = false;
             UnitXP_SP3_Addon["hideCritterNameplate"] = true;
+            UnitXP_SP3_Addon["nameplateOverlap"] = false;
             UnitXP_SP3_Addon["combatTextSP3"] = false;
             UnitXP_SP3_Addon["combatTextSP3_fontSize"] = 40;
             UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = 55;

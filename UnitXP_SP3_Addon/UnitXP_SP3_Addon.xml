@@ -575,6 +575,32 @@
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
+			<CheckButton name="xpsp3_checkButton_nameplateOverlap" inherits="UICheckButtonTemplate">
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="274" y="-250"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnLoad>
+						getglobal(this:GetName().."Text"):SetText("Overlap Nameplates");
+					</OnLoad>
+					<OnClick>
+						UnitXP_SP3_UI_OnClick(this);
+					</OnClick>
+					<OnEnter>
+						xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
+						xpsp3tooltip:SetText("Nameplates overlap instead of pushing each other apart");
+						xpsp3tooltip:AddLine("For the default nameplates. pfUI and ShaguPlates have their own setting.", 1, 1, 1);
+						xpsp3tooltip:Show();
+					</OnEnter>
+					<OnLeave>
+						xpsp3tooltip:Hide();
+					</OnLeave>
+				</Scripts>
+			</CheckButton>
 			<CheckButton name="xpsp3_checkButton_hideEXPtext" inherits="UICheckButtonTemplate">
 				<Anchors>
 					<Anchor point="TOPLEFT">
