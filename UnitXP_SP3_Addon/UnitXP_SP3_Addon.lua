@@ -1112,18 +1112,30 @@ end
 
 -- Nameplate overlap for the default nameplates. The client spaces plates by frame
 -- size, so shrink each plate to 1x1 and hang its art on a full size holder,
--- which also takes the clicks.
+-- which takes the clicks unless ShaguTweaks click-through (/npct) is on.
+-- ShaguTweaks' Nameplate Scale moves the art into plate.new.
 local nameplates = {};
+local found = {};
 local worldChildren = 0;
 
 local function holderOnClick()
     this:GetParent():Click(arg1);
 end
 
-local function addHolder(plate)
-    local objects = { plate:GetRegions() };
-    for _, child in ipairs({ plate:GetChildren() }) do
+local function collect(frame, objects)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        table.insert(objects, region);
+    end
+    for _, child in ipairs({ frame:GetChildren() }) do
         table.insert(objects, child);
+    end
+end
+
+local function addHolder(plate)
+    local objects = {};
+    collect(plate, objects);
+    if plate.new then
+        collect(plate.new, objects);
     end
 
     local holder = CreateFrame("Button", nil, plate);
@@ -1139,7 +1151,7 @@ local function addHolder(plate)
         object:ClearAllPoints();
         for _, p in ipairs(points) do
             local anchor = p[2];
-            if anchor == plate then anchor = holder; end
+            if anchor == plate or (plate.new and anchor == plate.new) then anchor = holder; end
             object:SetPoint(p[1], anchor, p[3], p[4], p[5]);
         end
     end
@@ -1147,20 +1159,27 @@ local function addHolder(plate)
 end
 
 local function updateNameplates()
+    -- plates found last frame are used now, after other addons have set them up
+    for _, plate in ipairs(found) do
+        nameplates[plate] = false;
+    end
+    found = {};
+
     local count = WorldFrame:GetNumChildren();
     if count > worldChildren then
         local children = { WorldFrame:GetChildren() };
         for i = worldChildren + 1, count do
-            local region = children[i]:GetRegions();
+            local region = (children[i].new or children[i]):GetRegions();
             if region and region.GetTexture and region:GetTexture() == "Interface\\Tooltips\\Nameplate-Border" then
-                nameplates[children[i]] = false;
+                table.insert(found, children[i]);
             end
         end
         worldChildren = count;
     end
 
     local overlap = UnitXP_SP3_Addon["nameplateOverlap"];
-    local clickable = overlap and not SpellIsTargeting();
+    local clickable = overlap and not SpellIsTargeting()
+        and not (ShaguTweaks_config and ShaguTweaks_config["npct"] == 1);
     for plate, holder in pairs(nameplates) do
         -- the client restores the full size when it reuses a plate
         if overlap and plate:GetWidth() > 2 then
