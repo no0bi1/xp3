@@ -1122,39 +1122,38 @@ local function holderOnClick()
     this:GetParent():Click(arg1);
 end
 
-local function collect(frame, objects)
-    for _, region in ipairs({ frame:GetRegions() }) do
-        table.insert(objects, region);
+-- Run every frame: the client can re-anchor its art to the plate, and other
+-- addons add pieces (cast bar) after the holder exists.
+local function moveToHolder(plate, holder, ...)
+    for i = 1, arg.n do
+        local object = arg[i];
+        if object ~= holder then
+            for j = 1, object:GetNumPoints() do
+                local point, anchor, relativePoint, x, y = object:GetPoint(j);
+                if anchor == plate or (plate.new and anchor == plate.new) then
+                    object:SetPoint(point, holder, relativePoint, x, y);
+                end
+            end
+        end
     end
-    for _, child in ipairs({ frame:GetChildren() }) do
-        table.insert(objects, child);
+end
+
+local function hangOnHolder(plate, holder)
+    moveToHolder(plate, holder, plate:GetRegions());
+    moveToHolder(plate, holder, plate:GetChildren());
+    if plate.new then
+        moveToHolder(plate, holder, plate.new:GetRegions());
+        moveToHolder(plate, holder, plate.new:GetChildren());
     end
 end
 
 local function addHolder(plate)
-    local objects = {};
-    collect(plate, objects);
-    if plate.new then
-        collect(plate.new, objects);
-    end
-
     local holder = CreateFrame("Button", nil, plate);
-    holder:SetPoint("TOP", plate, "TOP", 0, 0);
+    -- the plate shrinks around its own anchor point, so share that point
+    local point = plate:GetPoint(1);
+    holder:SetPoint(point, plate, point, 0, 0);
     holder:RegisterForClicks("LeftButtonUp", "RightButtonUp");
     holder:SetScript("OnClick", holderOnClick);
-
-    for _, object in ipairs(objects) do
-        local points = {};
-        for i = 1, object:GetNumPoints() do
-            points[i] = { object:GetPoint(i) };
-        end
-        object:ClearAllPoints();
-        for _, p in ipairs(points) do
-            local anchor = p[2];
-            if anchor == plate or (plate.new and anchor == plate.new) then anchor = holder; end
-            object:SetPoint(p[1], anchor, p[3], p[4], p[5]);
-        end
-    end
     return holder;
 end
 
@@ -1196,6 +1195,7 @@ local function updateNameplates()
             plate:SetHeight(holder:GetHeight());
         end
         if holder then
+            hangOnHolder(plate, holder);
             holder:EnableMouse(clickable);
         end
     end
