@@ -498,7 +498,7 @@ end
 
 local function UnitXP_SP3_setWeatherAlwaysClear(enable)
     local test, result;
-    if enable then
+    if enable == "enable" then
         test, result = pcall(UnitXP, "weatherAlwaysClear", "disableRain");
     else
         test, result = pcall(UnitXP, "weatherAlwaysClear", "enableRain");
